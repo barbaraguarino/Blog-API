@@ -1,6 +1,6 @@
 # Documento de Arquitetura de Software
 
-**Versão:** 9.0 · **Última modificação:** 14/12/2026
+**Versão:** 10.0 · **Última modificação:** 14/12/2026
 
 ## 1. Introdução
 
@@ -522,15 +522,18 @@ erDiagram
 
 | Aspecto | Convenção |
 |---|---|
-| **Prefixo e versão** | `/api/v1/...`. Uma mudança incompatível cria `/api/v2`. |
-| **Formato** | JSON, com `Content-Type: application/json`. |
-| **Idioma** | Cabeçalho `Accept-Language` (`pt-BR` ou `en`). |
-| **Autenticação** | Cookie `HttpOnly` com o JWT, definido no login. |
-| **Entrada e saída** | Sempre DTOs (`record`): `<Ação>RequestDTO` e `<Objeto>ResponseDTO`. Entidades nunca saem pela API. |
+| **Prefixo e versão** | `/api/v1/...` (RNF-038). Uma mudança incompatível cria `/api/v2`. |
+| **Formato** | JSON, com `Content-Type: application/json`. O envio de imagens (v0.5) usa `multipart/form-data`. |
+| **Idioma** | Cabeçalho `Accept-Language`, no padrão BCP 47 (seção 7.3). |
+| **Datas** | ISO 8601 com o fuso, como `2026-12-14T10:15:30Z` (D-042). |
+| **Autenticação** | Cookie `HttpOnly` com o JWT, definido no login. A partir da v0.1, um segundo cookie leva o token de renovação (seção 12). |
+| **Entrada e saída** | Sempre DTOs (`record`): `<Ação>RequestDTO` e `<Objeto>ResponseDTO`. Entidades nunca saem pela API (RNF-032). |
 | **Validação** | Bean Validation no DTO, com `@Valid` no controller e mensagens como chaves de i18n. |
-| **Códigos de sucesso** | `200` (consulta ou ação), `201` (criação), `204` (remoção ou ação sem corpo). |
+| **Códigos de sucesso** | `200` (consulta ou ação), `201` (criação), `202` (pedido aceito sem revelar o resultado, como o cadastro a partir da v0.1) e `204` (remoção ou ação sem corpo). |
 | **Erros** | Formato único `ErrorResponseDTO` (seção 7.2). |
-| **Paginação** *(planejado)* | Parâmetros `page` e `size`, com tamanho máximo de página. |
+| **Paginação** *(planejado, v0.1)* | Parâmetros `page` (a partir de 0) e `size`, com padrão de 20 e máximo de 100 itens (RNF-029). A resposta é um `PageResponseDTO`, em `dtos/shared/`, com `content`, `page`, `size`, `totalElements` e `totalPages`. O `Page` do Spring Data nunca sai direto na resposta. |
+| **Documentação** *(planejado, v0.1)* | Swagger em `/swagger-ui.html` e a especificação OpenAPI em `/v3/api-docs` (RNF-027), liberados sem login no perfil `dev` e desligados no `prod`. |
+| **Tempo real** *(planejado, v0.8)* | `GET /api/v1/notifications/stream`, com `text/event-stream` (Server-Sent Events), autenticado pelo mesmo cookie (seção 12). |
 
 ### 10.1 Endpoints atuais
 
@@ -540,6 +543,8 @@ erDiagram
 | POST | `/api/v1/register/google` | `GoogleAuthRequestDTO` | 201 + perfil | 400, 401, 409 |
 | POST | `/api/v1/auth/login` | `LoginRequestDTO` | 200 + cookie + perfil | 400, 401, 403 |
 | POST | `/api/v1/auth/login/google` | `GoogleAuthRequestDTO` | 200 + cookie + perfil | 400, 401, 404 |
+
+Na v0.1, o cadastro com e-mail e senha passa a responder `202`, sem o `409` (D7), e o login local deixa de devolver `403` para uma senha errada em conta inativa (D6).
 
 ---
 
