@@ -1,6 +1,6 @@
 # Documento de Arquitetura de Software
 
-**Versão:** 6.0 · **Última modificação:** 14/12/2026
+**Versão:** 7.0 · **Última modificação:** 14/12/2026
 
 ## 1. Introdução
 
@@ -260,14 +260,17 @@ flowchart LR
   - sessão `STATELESS`;
   - rotas públicas declaradas em `PUBLIC_ROUTES` (`/api/v1/register/**` e `/api/v1/auth/login/**`), todo o resto exige autenticação;
   - o `SecurityFilter` é registrado antes do filtro padrão de usuário e senha;
-  - expõe o `PasswordEncoder` (BCrypt) e o `AuthenticationManager`.
+  - expõe o `AuthenticationManager` e o `PasswordEncoder` com BCrypt (RNF-001). O BCrypt é lento de propósito e mistura um *salt* aleatório a cada senha, o que encarece ataques de força bruta e faz duas senhas iguais terem hashes diferentes.
 - **`TokenService`:**
-  - gera o JWT com HMAC256, segredo de `api.security.token.secret`, emissor = `spring.application.name`, assunto = e-mail e expiração = `api.security.token.expiration`;
+  - gera o JWT com HMAC256, segredo de `api.security.token.secret`, emissor = `spring.application.name`, assunto = e-mail e validade = `api.security.token.expiration` (`JWT_EXPIRATION`), que passa a 15 minutos na v0.1 (RN-018);
   - na validação, devolve o assunto, ou uma string vazia se o token for inválido. Assim a requisição segue anônima e é barrada pela autorização, se a rota for protegida.
+- **Cookie de autenticação:** o login envia o token no cabeçalho `Set-Cookie`, com `HttpOnly`, para o JavaScript do cliente não conseguir lê-lo, `SameSite=Strict`, para o navegador não enviá-lo em requisições vindas de outros sites, e `path=/`. Hoje o cookie tem validade fixa de 24 horas e `Secure=false` no código (D4). Na v0.1, a validade passa a ser a do token, e o `Secure` passa a depender do perfil (RNF-004).
 - **`SecurityFilter`:** procura o cookie de nome `api.security.token.name`, valida o token, carrega o usuário e preenche o `SecurityContext`.
 - **`CustomUserDetailsService`:** se o login contém `@`, busca por e-mail; senão, por nickname.
-- **`CustomUserDetails`:** expõe ao Spring Security o papel (`ROLE_*`), a senha (hash), o e-mail como nome de usuário e os estados `enabled` e `locked`. O Spring usa esses estados para recusar contas inativas no login local.
+- **`CustomUserDetails`:** expõe ao Spring Security o papel (`ROLE_*`), a senha (hash), o e-mail como nome de usuário e os estados `enabled` e `locked`. Hoje o Spring confere esses estados antes da senha, e isso revela que uma conta inativa existe (D6). Na v0.1, a situação da conta passa a ser conferida só depois de a senha estar certa (RN-012).
 - **`@EnableMethodSecurity`:** está habilitado para usar `@PreAuthorize("hasRole('ADMIN')")` nos casos que exigem papel.
+
+As peças de segurança planejadas, como as sessões com token de renovação, os limites de requisições, a verificação em duas etapas, as passkeys e o alerta de dispositivo novo, estão descritas na seção 12.
 
 ### 7.2 Exceções e respostas de erro
 
@@ -278,7 +281,7 @@ Toda exceção de negócio ou técnica carrega uma **chave de mensagem** (e argu
 | `BusinessRuleException` | Regra de negócio violada | 422 Unprocessable Content |
 | `ResourceAlreadyExistsException` | Conflito de unicidade | 409 Conflict |
 | `ResourceNotFoundException` | Recurso inexistente | 404 Not Found |
-| `ExternalProviderAuthException` | Token externo inválido (Google) | 401 Unauthorized |
+| `ExternalProviderAuthException` | Token de provedor social inválido (Google e, a partir da v0.2, GitHub e Apple) | 401 Unauthorized |
 | `InfrastructureException` (demais) | Falha técnica (ex. geração de token) | 500 Internal Server Error |
 | `MethodArgumentNotValidException` | DTO inválido (`@Valid`) | 400 + `validationErrors` |
 | `HttpMessageNotReadableException` | JSON ausente ou malformado | 400 |
@@ -287,15 +290,46 @@ Toda exceção de negócio ou técnica carrega uma **chave de mensagem** (e argu
 | `AccessDeniedException` | Papel insuficiente | 403 |
 | `NoResourceFoundException` | Rota inexistente | 404 |
 | `HttpRequestMethodNotSupportedException` | Método HTTP errado | 405 |
-| `Exception` (qualquer outra) | Erro inesperado | 500, com mensagem genérica |
+| Exceção de limite *(planejado, v0.1)* | Limite de tentativas ou de requisições atingido | 429 Too Many Requests, com o cabeçalho `Retry-After` |
+| `Exception` (qualquer outra) | Erro inesperado | 500, com a mensagem genérica `error.server.internal` |
 
 **Por que duas famílias:** as exceções de **domínio** representam situações previstas pelo negócio, e a mensagem pode ser mostrada ao usuário. As de **infraestrutura** representam falhas técnicas: elas preservam a **causa original** para o log, mas o cliente recebe só uma mensagem genérica.
+
+Os filtros, como o de limite de requisições, rodam antes dos controllers, e o `@RestControllerAdvice` não alcança as exceções lançadas neles. Por isso, um filtro repassa a exceção ao `GlobalExceptionHandler` por meio do `HandlerExceptionResolver`, e assim todo erro sai no mesmo formato.
+
+**Formato único de erro (RNF-026):** todo erro tem `timestamp`, `status`, `error` (o nome do status HTTP), `message` (a mensagem traduzida) e `path`. Os erros `400` de validação trazem também `validationErrors`, com uma mensagem por campo. Nos outros erros, esse campo não aparece.
+
+```json
+{
+  "timestamp": "2026-12-14T10:15:30.123",
+  "status": 404,
+  "error": "Not Found",
+  "message": "Conta não encontrada. Por favor, realize o cadastro antes de fazer login.",
+  "path": "/api/v1/auth/login/google"
+}
+```
+
+```json
+{
+  "timestamp": "2026-12-14T10:16:02.456",
+  "status": 400,
+  "error": "Bad Request",
+  "message": "Erro de validação nos dados fornecidos.",
+  "path": "/api/v1/register",
+  "validationErrors": {
+    "email": "Formato de e-mail inválido.",
+    "password": "A senha deve ter no mínimo 8 caracteres."
+  }
+}
+```
 
 ### 7.3 Internacionalização
 - O `I18nConfiguration` define um `AcceptHeaderLocaleResolver`, com `pt-BR` como idioma padrão.
 - As mensagens ficam em `i18n/messages.properties` (padrão), `messages_pt_BR.properties` e `messages_en.properties`.
 - As chaves seguem o padrão `error.<area>.<motivo>`, e as de validação seguem `error.validation.<area>.<campo>.<regra>`.
 - Se uma chave não existir, o handler devolve a própria chave, o que facilita encontrar mensagens faltando.
+- Os idiomas seguem o padrão BCP 47 (`pt-BR`, `en`, `es`), no `Accept-Language`, nas versões de idioma dos artigos (v0.6) e nas traduções automáticas (v0.10).
+- Quando o cabeçalho não indica um idioma disponível, vale o idioma padrão (RNF-025), que vem da configuração até a v0.11, quando passa a ser definido pelo dono (RF-110).
 
 ---
 
