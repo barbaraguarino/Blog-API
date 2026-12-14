@@ -1,6 +1,6 @@
 # Documento de Arquitetura de Software
 
-**Versão:** 10.0 · **Última modificação:** 14/12/2026
+**Versão:** 11.0 · **Última modificação:** 14/12/2026
 
 ## 1. Introdução
 
@@ -550,13 +550,24 @@ Na v0.1, o cadastro com e-mail e senha passa a responder `202`, sem o `409` (D7)
 
 ## 11. Integrações externas
 
-Todo serviço externo fica **atrás de um gateway** em `infrastructure/providers/<provedor>/`. Os casos de uso dependem só do gateway, que é simulado nos testes. Trocar de provedor (ex. de SMTP para Amazon SES) afeta só o gateway.
+Todo serviço externo fica **atrás de um gateway** em `infrastructure/providers/<provedor>/` (RNF-036). Os casos de uso dependem só do gateway, que é simulado nos testes (RNF-035). Quando o provedor pode ser trocado, como no e-mail, nas imagens e na IA, o gateway é uma interface que descreve o que o sistema precisa (por exemplo, `EmailGateway`), e a implementação fala com o provedor (por exemplo, `SesEmailGateway`). Assim, trocar de provedor afeta só a implementação.
+
+Valem para todos os gateways:
+- as credenciais vêm do `.env` (RNF-005);
+- cada chamada tem um tempo-limite, para que um provedor lento não prenda a API;
+- uma falha vira uma `InfrastructureException` com a causa original, e o cliente recebe só a mensagem genérica (RNF-034);
+- a partir da v0.4, cada provedor que recebe dados pessoais entra na lista mostrada ao usuário (RN-042);
+- o uso dos serviços pagos é registrado, para os limites (RNF-023) e para a estimativa de custos (RF-123).
 
 | Integração | Gateway | Situação | Detalhes |
 |---|---|---|---|
-| **Google Sign-In** | `GoogleAuthGateway` | Implementada | Usa o `GoogleIdTokenVerifier`, configurado com o `client-id` (`api.security.google.client-id`), para validar assinatura, validade e destinatário. Devolve `GoogleUserInfoDTO` (id, e-mail e nome). Falhas viram `ExternalProviderAuthException` (401). |
-| **E-mail** | `EmailGateway` *(planejado)* | v0.1 | Envio de códigos com templates traduzidos. |
-| **Armazenamento** | `StorageGateway` *(planejado)* | v0.2 | Upload e remoção de imagens no AWS S3. |
+| **Google Sign-In** | `GoogleAuthGateway` | Implementada | Usa o `GoogleIdTokenVerifier`, configurado com o `client-id` (`api.security.google.client-id`), para validar a assinatura, a validade e o destinatário. Devolve um `GoogleUserInfoDTO` (id, e-mail e nome). Falhas viram `ExternalProviderAuthException` (401). Na v0.1, passa a conferir o `email_verified` (D5). |
+| **E-mail (AWS SES)** | `EmailGateway` *(planejado)* | v0.1 | Envia os e-mails com modelos traduzidos, depois de a transação ser confirmada (D-041). Os e-mails de ativação, de recuperação de senha e de segurança continuam saindo mesmo com o teto de custos atingido (RF-124). Na v0.8, uma fila no banco (`tb_email_outbox`) passa a guardar cada envio e a reenviar os que falharem (RNF-043). |
+| **GitHub** | `GitHubAuthGateway` *(planejado)* | v0.2 | Troca o código do OAuth pelo token, com o `RestClient`, e usa só o e-mail principal marcado como verificado pelo GitHub. |
+| **Apple** | `AppleAuthGateway` *(planejado)* | v0.2 | Valida o ID Token com as chaves públicas da Apple e confere o `email_verified`. Pode ficar desativado enquanto o custo não couber no teto (D-025). |
+| **Geolocalização** | `GeoLocationGateway` *(planejado)* | v0.2 | Consulta a base local para estimar a região a partir do IP. Fica atrás de um gateway como os outros, para que a base possa ser trocada (seção 12). |
+| **Armazenamento (AWS S3)** | `StorageGateway` *(planejado)* | v0.5 | Envia e remove as imagens, já sem metadados. O bucket é privado, e a API entrega as imagens por URLs pré-assinadas de curta duração. |
+| **IA (Anthropic)** | `AiGateway` *(planejado)* | v0.10 | Chama o Claude Haiku 5.5 (D-021). As instruções ficam separadas do conteúdo, que vai como dado delimitado, e a resposta é validada antes de ser usada (RNF-012). Envia só o conteúdo necessário, sem dados das contas (RNF-017). Quando falha ou está pausada, a funcionalidade aparece como indisponível, e a plataforma segue com o conteúdo original (RNF-042). |
 
 ---
 
