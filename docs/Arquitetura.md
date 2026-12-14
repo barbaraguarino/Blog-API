@@ -1,6 +1,6 @@
 # Documento de Arquitetura de Software
 
-**Versão:** 16.1 · **Última modificação:** 14/12/2026
+**Versão:** 17.0 · **Última modificação:** 14/12/2026
 
 ## 1. Introdução
 
@@ -649,7 +649,7 @@ A saúde do sistema e as métricas técnicas vêm do Actuator e do Micrometer (R
   | `spring.jpa.hibernate.ddl-auto=validate` | — | O Hibernate só valida o esquema. |
   | `spring.flyway.enabled=true` | — | Aplica as migrations ao subir. |
 
-- Variáveis planejadas: as credenciais da AWS (v0.1); a chave de criptografia do segredo TOTP e as credenciais do GitHub e da Apple (v0.2); o e-mail e o nome do dono, usados para criá-lo na primeira subida (v0.3, D-017); a chave da API da Anthropic (v0.10); a chave de criptografia dos backups (v0.11).
+- Variáveis planejadas: as credenciais da AWS (v0.1); a chave de criptografia do segredo TOTP e as credenciais do GitHub e da Apple (v0.2); o e-mail e o nome do dono, usados para criá-lo na primeira subida (v0.3, D-017); a chave da API da Anthropic (v0.10); a chave de criptografia e a pasta dos backups (v0.11).
 
 ### 13.2 Perfis (planejado, v0.1)
 
@@ -672,11 +672,11 @@ flowchart LR
     APP --> EXT["Serviços externos (internet)<br/>Google e os planejados da seção 3"]
 ```
 
-A API e o PostgreSQL rodam diretamente na máquina, sem contêineres (RNF-039). Os testes de integração usam um banco separado no mesmo PostgreSQL, criado só para eles e limpo pelo Flyway a cada execução da suíte.
+A API e o PostgreSQL rodam diretamente na máquina, sem contêineres (RNF-039). Os testes de integração usam um banco separado no mesmo PostgreSQL, criado só para eles e limpo pelo Flyway a cada execução da suíte, com o `clean` do Flyway liberado só no perfil `test` (`spring.flyway.clean-disabled=false`), para que ele nunca apague o banco da API.
 
 ### 13.4 Integração contínua (planejado, v0.1)
 
-Um workflow do GitHub Actions roda `./mvnw test` em cada PR para a `develop` e para a `main` (D-038):
+Um workflow do GitHub Actions roda `./mvnw test` em cada PR para a `develop` e para a `main` (D-038). O Surefire é configurado para incluir as classes `*IT`, e assim o mesmo `./mvnw test` roda os testes unitários e os de integração, na máquina e no workflow:
 
 - roda em um runner `ubuntu-24.04`, com a versão fixada, para não mudar sozinho de sistema;
 - usa só actions oficiais (`actions/checkout` e `actions/setup-java`, com o Java 25), fixadas pelo hash do commit, e tem só a permissão `contents: read`;
