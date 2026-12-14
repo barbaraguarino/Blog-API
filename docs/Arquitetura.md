@@ -1,6 +1,6 @@
 # Documento de Arquitetura de Software
 
-**Versão:** 2.0 · **Última modificação:** 14/12/2026
+**Versão:** 3.0 · **Última modificação:** 14/12/2026
 
 ## 1. Introdução
 
@@ -45,28 +45,37 @@ Os diagramas usam **Mermaid**, que o GitHub desenha automaticamente. O que ainda
 
 ```mermaid
 flowchart LR
-    C["Cliente<br/>(web, mobile, Cliente HTTP do IntelliJ)"]
+    C["Cliente<br/>(front-end web ou mobile, Cliente HTTP do IntelliJ)"]
     API["Blog-API<br/>Spring Boot"]
     DB[("PostgreSQL")]
     G["Google<br/>(validação do ID Token)"]
-    M["Serviço de e-mail<br/>(planejado)"]
-    S3["AWS S3<br/>(planejado)"]
+    SOC["GitHub e Apple<br/>(planejado, v0.2)"]
+    SES["AWS SES<br/>(planejado, v0.1)"]
+    S3["AWS S3<br/>(planejado, v0.5)"]
+    AI["Anthropic<br/>Claude Haiku 5.5<br/>(planejado, v0.10)"]
 
     C -- "HTTPS / JSON<br/>cookie JWT" --> API
+    API -. "avisos em tempo real (SSE, v0.8)" .-> C
     API -- "JDBC / JPA" --> DB
     API -- "chaves públicas do Google" --> G
-    API -.-> M
+    API -.-> SOC
+    API -.-> SES
     API -.-> S3
+    API -.-> AI
 ```
 
 | Elemento | Papel |
 |---|---|
-| **Cliente** | Qualquer aplicação que consome a API. Envia JSON e guarda o cookie de autenticação. |
-| **Blog-API** | Recebe as requisições, aplica as regras de negócio e persiste os dados. |
-| **PostgreSQL** | Guarda usuários e, no futuro, artigos, comentários, sessões etc. |
+| **Cliente** | Qualquer aplicação que consome a API. Envia JSON, guarda o cookie de autenticação e, a partir da v0.8, recebe os avisos em tempo real. |
+| **Blog-API** | Recebe as requisições, aplica as regras de negócio e guarda os dados. |
+| **PostgreSQL** | Guarda todos os dados da plataforma: hoje, os usuários; depois, sessões, artigos, comentários, avisos, denúncias e configurações. |
 | **Google** | Fornece as chaves públicas usadas para validar a assinatura dos ID Tokens. |
-| **E-mail** *(planejado)* | Envia códigos de ativação e de recuperação de senha. |
-| **AWS S3** *(planejado)* | Armazena avatares e capas de artigos. |
+| **GitHub e Apple** *(planejado, v0.2)* | Outros provedores de login social, ativados pelo dono. |
+| **AWS SES** *(planejado, v0.1)* | Envia os e-mails: códigos, avisos, alertas de segurança e convites. |
+| **AWS S3** *(planejado, v0.5)* | Guarda as imagens: fotos de perfil, capas e imagens do corpo dos artigos. |
+| **Anthropic** *(planejado, v0.10)* | Executa as funcionalidades de IA com o Claude Haiku 5.5 (D-021): tradução, correção, sugestões, resumo, descrições e triagem. A recomendação não usa o modelo (D-035). |
+
+A região aproximada de quem acessa vem de uma base de geolocalização instalada junto com a API, por isso não aparece como serviço externo. O IP nunca é enviado a terceiros (seção 12).
 
 ---
 
