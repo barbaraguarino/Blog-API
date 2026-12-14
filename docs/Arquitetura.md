@@ -1,6 +1,6 @@
 # Documento de Arquitetura de Software
 
-**Versão:** 5.0 · **Última modificação:** 14/12/2026
+**Versão:** 6.0 · **Última modificação:** 14/12/2026
 
 ## 1. Introdução
 
@@ -205,7 +205,7 @@ br.com.blog
 └── modules/
     └── user/
         ├── domain/
-        │   ├── models/User              # Entidade + fábricas createLocalUser/createGoogleUser
+        │   ├── models/User              # Entidade; createLocalUser e createGoogleUser são o único caminho para criar usuários
         │   └── enums/UserRole           # READER, AUTHOR, MODERATOR, ADMIN
         ├── application/
         │   ├── usecases/auth/           # AuthenticateLocalUserService, AuthenticateGoogleUserService
@@ -222,15 +222,19 @@ br.com.blog
             └── registration/UserRegistrationController  # /api/v1/register
 ```
 
-Os módulos futuros (`article`, `social`, `moderation`) seguem exatamente a mesma estrutura.
+Os módulos planejados (seção 4.1) seguem exatamente a mesma estrutura. Os gateways novos ficam em `infrastructure/providers/<provedor>/`, como `email/`, `storage/`, `ai/`, `github/` e `apple/`, e o `core` recebe as partes transversais planejadas, como a documentação OpenAPI e o limite de requisições (v0.1) e o modo de manutenção (v0.11).
+
+As entidades não têm construtor público. O `User`, por exemplo, só é criado pelas fábricas `createLocalUser` e `createGoogleUser`, o que impede que um caso de uso monte um usuário pela metade e mantém as regras de criação na própria entidade.
 
 ### 6.1 Recursos (`src/main/resources`)
 
 | Caminho | Conteúdo |
 |---|---|
-| `application.properties` | Configuração da aplicação. Valores sensíveis vêm do `.env`. |
+| `application.properties` | Configuração comum a todos os ambientes. Valores sensíveis vêm do `.env`. |
+| `application-<perfil>.properties` *(planejado, v0.1)* | Configuração de cada ambiente: `dev`, `test` e `prod` (seção 13). |
 | `db/migration/` | Migrations do Flyway (`V1__create_table_users.sql`, …). |
 | `i18n/messages*.properties` | Mensagens: padrão, `pt_BR` e `en`. |
+| `templates/email/` *(planejado, v0.1)* | Modelos dos e-mails, com o texto vindo das mensagens traduzidas. |
 
 ---
 
