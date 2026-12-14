@@ -1,6 +1,6 @@
 # Documento de Arquitetura de Software
 
-**Versão:** 7.0 · **Última modificação:** 14/12/2026
+**Versão:** 8.0 · **Última modificação:** 14/12/2026
 
 ## 1. Introdução
 
@@ -335,6 +335,8 @@ Os filtros, como o de limite de requisições, rodam antes dos controllers, e o 
 
 ## 8. Fluxos principais
 
+Os diagramas mostram o comportamento atual do código. As mudanças previstas para a v0.1, que corrigem as divergências D1 a D7 das [Regras de Negócio](Regras_de_Negócio.md#11-divergências-conhecidas), aparecem em uma nota abaixo de cada fluxo.
+
 ### 8.1 Cadastro local — `POST /api/v1/register`
 
 ```mermaid
@@ -363,6 +365,10 @@ sequenceDiagram
     RC-->>C: 201 + UserProfileResponseDTO
 ```
 
+O e-mail único é conferido no caso de uso (`existsByEmail`) e garantido pela restrição `UNIQUE` da coluna `email`, que barra o segundo de dois cadastros simultâneos com o mesmo endereço. Hoje, nesse caso raro, a violação vira um erro 500. Os limites de tamanho do DTO acompanham as colunas `VARCHAR(150)` do nome e do e-mail, para que um texto longo vire um erro 400, e não um erro do banco. O nickname é o nome simplificado, com um sufixo de 4 dígitos sorteado com `SecureRandom`, que não é previsível.
+
+Na v0.1, o cadastro passa a responder sempre `202` e a avisar o endereço que já tem conta (D7 e RN-002), e a violação da restrição passa a ser tratada como e-mail já cadastrado. O sorteio do nickname é repetido até 5 vezes quando há colisão, e um nome sem caracteres válidos usa a base `leitor` (D1 e RN-006).
+
 ### 8.2 Login local — `POST /api/v1/auth/login`
 
 ```mermaid
@@ -389,6 +395,8 @@ sequenceDiagram
     UC-->>AC: AuthResultDTO (token + perfil)
     AC-->>C: 200 + Set-Cookie (HttpOnly, SameSite=Strict) + perfil
 ```
+
+Na v0.1, a situação da conta passa a ser conferida só depois da senha (D6, seção 7.1), e o login passa a criar uma sessão, com o token de renovação em um cookie próprio (seção 12).
 
 ### 8.3 Cadastro e login com Google
 
@@ -421,11 +429,14 @@ sequenceDiagram
     end
 ```
 
+O gateway confere a assinatura do ID Token com as chaves públicas do Google, a validade e o destinatário, que precisa ser o `client-id` configurado. Na v0.1, ele passa a recusar também os tokens sem `email_verified` (D5), o cadastro passa a conferir o `googleId` antes do e-mail (D2), e o login passa a conferir a situação da conta, como o login local (D3).
+
 ### 8.4 Requisição autenticada (qualquer rota protegida)
 1. O cliente envia a requisição com o cookie do JWT. O navegador faz isso sozinho; no Cliente HTTP do IntelliJ, o cookie é reaproveitado entre requisições.
 2. O `SecurityFilter` valida o token e carrega o usuário.
 3. O Spring Security confere se a rota exige autenticação e, quando houver `@PreAuthorize`, o papel.
 4. O controller recebe a requisição. O usuário autenticado está disponível no `SecurityContext`.
+5. A partir da v0.1, quando o token de acesso expira, o cliente chama a rota de renovação, que emite um novo par de tokens sem pedir o login de novo (seção 12).
 
 ---
 
