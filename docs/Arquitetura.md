@@ -1,6 +1,6 @@
 # Documento de Arquitetura de Software
 
-**Versão:** 14.0 · **Última modificação:** 14/12/2026
+**Versão:** 15.0 · **Última modificação:** 14/12/2026
 
 ## 1. Introdução
 
@@ -707,12 +707,26 @@ Os testes ficam no mesmo pacote da classe testada, e as fixtures ficam em `src/t
 
 ## 15. Evolução planejada
 
+As mudanças de arquitetura de cada versão do [Roadmap](Roadmap.md). As funcionalidades, os requisitos e as regras de cada versão estão no próprio Roadmap.
+
 | Versão | Mudança arquitetural |
 |---|---|
-| **v0.1** | Tabela de sessões, Refresh Token em cookie próprio, `EmailGateway`, tabela de códigos de verificação, springdoc-openapi (Swagger), perfis de configuração. |
-| **v0.2** | Módulo `article` (artigos, categorias, tags), `StorageGateway` (S3), paginação, autorização por papel com `@PreAuthorize`. |
-| **v0.3** | Módulo `social` (comentários, reações, seguidores, feed) e busca textual no PostgreSQL. |
-| **v0.4** | Módulo `moderation` e 2FA TOTP no fluxo de login. |
+| **v0.0** ✅ | Código por módulos e camadas, exceções com i18n, JWT em cookie e gateway do Google. |
+| **v0.1** | Perfis `dev`, `test` e `prod`; springdoc-openapi; sessões e token de renovação; `EmailGateway` com o SES e modelos de e-mail; códigos por e-mail; situação da conta; filtro de limites com o Bucket4j; erros dos filtros no formato único; `PageResponseDTO`; datas com fuso (D-042) e `Clock` injetado; banco de testes, testes de integração e integração contínua (D-038); correção das divergências D1 a D7. |
+| **v0.2** | TOTP com QR Code e códigos de recuperação; passkeys; gateways do GitHub e da Apple, com `tb_user_providers` no lugar de `google_id`; dispositivos conhecidos e confiáveis; `GeoLocationGateway` e leitura do User-Agent; reautenticação. |
+| **v0.3** | Módulo `platform`, com as regras ⚙️ no banco, uma cópia em memória e o histórico das mudanças; registro das ações administrativas; criação do dono na primeira subida; autorização por papel com `@PreAuthorize`. |
+| **v0.4** | Módulo `privacy`; termos versionados; exportação dos dados em segundo plano; tarefas agendadas com `@Scheduled`, começando pela exclusão ao fim da carência; logs com e-mails e IPs mascarados. |
+| **v0.5** | Módulo `article`; `StorageGateway` com o S3 e imagens regravadas sem metadados; limpeza com o OWASP Java HTML Sanitizer; busca textual do PostgreSQL, com `tsvector` e índice GIN; publicação agendada. |
+| **v0.6** | Revisões e versões de idioma; bloqueio otimista (`@Version`) para a edição simultânea dos coautores; links de prévia com token. |
+| **v0.7** | Módulo `social` e feed; primeiros eventos entre módulos (D-041). |
+| **v0.8** | Módulo `notification`; Server-Sent Events com threads virtuais; fila de e-mails com reenvio (`tb_email_outbox`); resumo diário. |
+| **v0.9** | Módulo `moderation`, com a fila de denúncias e as palavras bloqueadas. |
+| **v0.10** | Módulo `ai`; `AiGateway` com o SDK da Anthropic; registro do uso e dos custos; traduções e resumos gerados uma vez e reaproveitados; recomendação calculada por consulta (D-035). |
+| **v0.11** | Actuator e Micrometer; backup com `pg_dump` e AES-GCM; filtro de manutenção; contagem anônima e estatísticas agregadas por dia; consulta dos logs. |
+| **v0.12** | Módulo `dashboard`, só com consultas aos outros módulos. |
+| **v1.0** | `Dockerfile` e `docker-compose.yml` (D-016). |
+
+As tarefas agendadas rodam dentro da própria API, o que funciona porque há um único processo. Se um dia houver mais de uma instância, elas vão precisar de um bloqueio que impeça duas instâncias de rodar a mesma tarefa ao mesmo tempo.
 
 ---
 
