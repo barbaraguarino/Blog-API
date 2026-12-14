@@ -1,8 +1,6 @@
 # Roadmap
 
-**Versão:** 1.0 · **Última modificação:** 27/11/2026
-
-**Versão:** 1.0 · **Última modificação:** 27/11/2026
+**Versão:** 2.0 · **Última modificação:** 14/12/2026
 
 O Roadmap mostra **para onde o produto vai**: as versões (Milestones) planejadas, o que cada uma entrega, com os requisitos e as regras de negócio que atende, por que estão nessa ordem e o que é preciso para considerar cada uma concluída. O detalhe de cada tarefa fica nas [Issues](https://github.com/barbaraguarino/Blog-API/issues), e o andamento do dia a dia no quadro do GitHub Projects. A organização do trabalho no quadro Kanban está descrita no [Processo_de_Desenvolvimento.md](Processo_de_Desenvolvimento.md).
 
@@ -53,7 +51,7 @@ A v1.0 marca o fim do escopo planejado: com ela, todos os requisitos e todas as 
 ## 2. Por que esta ordem
 
 1. **Identidade antes de tudo:** todas as outras funcionalidades dependem de saber quem é o usuário. Sessões que podem ser encerradas, e-mail confirmado e recuperação de senha são o mínimo para uma conta ser confiável. Como as divergências D1 a D7 das Regras de Negócio estão todas no cadastro e no login, a v0.1 também as corrige.
-2. **Verificação em duas etapas antes dos perfis:** o dono configura a verificação em duas etapas no primeiro acesso (RN-054), e moderadores e administradores só usam as funções desses papéis com ela ativa (RN-028). Sem ela, ninguém aprova os pedidos de autoria e, sem autores, não há artigos. Por isso a segurança da conta vem na v0.2 (D-037, que substitui a D-008).
+2. **Verificação em duas etapas antes dos perfis:** o dono configura a verificação em duas etapas no primeiro acesso (RN-054), e moderadores e administradores só usam as funções desses papéis com ela ativa (RN-028). Sem ela, ninguém aprova os pedidos de autoria e, sem autores, não há artigos. Por isso a segurança da conta vem na v0.2 (D-037).
 3. **Perfis antes da privacidade:** a plataforma só aceita cadastros depois de o dono publicar os termos de uso, a política de privacidade e o contato do encarregado (RN-127), e o dono só existe a partir da v0.3.
 4. **Privacidade antes do conteúdo:** com a consulta, a exportação e a exclusão dos dados prontas na v0.4, cada versão seguinte já nasce incluindo os próprios dados nelas, em vez de adaptá-las no fim.
 5. **Conteúdo antes de interação:** só faz sentido comentar, reagir ou seguir quando existem artigos. Por isso os artigos (v0.5 e v0.6) vêm antes do Social (v0.7).
@@ -100,7 +98,7 @@ Alguns pontos valem em todas as versões e, por isso, não se repetem em cada um
 - **Objetivo:** tornar as contas confiáveis (e-mail comprovado, sessões que podem ser encerradas e senha recuperável) e alinhar o código atual às Regras de Negócio.
 - **Entregas:**
   - documentação da API com Swagger;
-  - configurações separadas por ambiente, com a de produção pronta;
+  - configurações separadas por ambiente, com a de produção pronta e o CORS de cada ambiente;
   - situações da conta e confirmação do e-mail, com prazo para confirmar;
   - envio de e-mails pelo AWS SES, atrás de um gateway, e códigos temporários;
   - token de renovação com rotação e detecção de reuso;
@@ -109,6 +107,7 @@ Alguns pontos valem em todas as versões e, por isso, não se repetem em cada um
   - respostas que não revelam quais contas existem;
   - limites de tentativas de login, de envio de códigos e de requisições em toda a API;
   - correção das divergências D1 a D7;
+  - correção dos débitos técnicos listados na seção 16.1 da [Arquitetura](Arquitetura.md), como as datas sem fuso (D-042) e os erros fora do formato único;
   - testes para as classes que ainda não têm;
   - banco PostgreSQL de testes, rodando na máquina e sem contêineres, para os testes de integração;
   - integração contínua: um workflow do GitHub Actions que roda a suíte de testes em cada PR (D-038).
