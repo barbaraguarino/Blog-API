@@ -1,6 +1,6 @@
 # Documento de Arquitetura de Software
 
-**Versão:** 17.0 · **Última modificação:** 14/12/2026
+**Versão:** 18.0 · **Última modificação:** 14/12/2026
 
 ## 1. Introdução
 
@@ -269,6 +269,7 @@ flowchart LR
 - **`CustomUserDetailsService`:** se o login contém `@`, busca por e-mail; senão, por nickname.
 - **`CustomUserDetails`:** expõe ao Spring Security o papel (`ROLE_*`), a senha (hash), o e-mail como nome de usuário e os estados `enabled` e `locked`. Hoje o Spring confere esses estados antes da senha, e isso revela que uma conta inativa existe (D6). Na v0.1, a situação da conta passa a ser conferida só depois de a senha estar certa (RN-012).
 - **`@EnableMethodSecurity`:** está habilitado para usar `@PreAuthorize("hasRole('ADMIN')")` nos casos que exigem papel.
+- **CORS** *(planejado, v0.1)*: as origens permitidas vêm da configuração de cada perfil, com `allowCredentials` para os cookies irem junto, e nunca com `*`. Por causa do `SameSite=Strict`, o front-end precisa estar no mesmo site da API (por exemplo, `app.exemplo.com` e `api.exemplo.com`). Um front-end em outro domínio exigiria reavaliar os cookies e o CSRF (seção 16.2).
 
 Hoje, um acesso sem login a uma rota protegida recebe `403` com o corpo vazio (seção 16.1). Na v0.1, um `authenticationEntryPoint` passa a responder `401` no formato único, e o `403` fica só para quem está logado e não tem o papel exigido.
 
@@ -577,7 +578,7 @@ Valem para todos os gateways:
 
 ## 12. Soluções técnicas planejadas
 
-Esta seção descreve como as funcionalidades planejadas serão feitas, na ordem das versões do [Roadmap](Roadmap.md). As regras que elas cumprem estão nas [Regras de Negócio](Regras_de_Negócio.md). Os valores ⚙️ citados são lidos das regras ajustáveis, nunca fixados no código.
+Esta seção descreve como as funcionalidades planejadas serão feitas, na ordem das versões do [Roadmap](Roadmap.md). As regras que elas cumprem estão nas [Regras de Negócio](Regras_de_Negócio.md). Os valores ⚙️ citados são lidos das regras ajustáveis, nunca fixados no código. Até a v0.3, os valores ⚙️ vêm da configuração, com o padrão das Regras, e o fuso da plataforma vem dela até a v0.11. O código lê esses valores por um único componente, que na v0.3 passa a buscá-los no banco, para que as versões anteriores não precisem ser mudadas.
 
 ### 12.1 Sessões e token de renovação (v0.1)
 
@@ -625,7 +626,7 @@ Cada leitura e cada visita são contadas com um identificador temporário: um ha
 
 ### 12.8 Backups, manutenção, métricas e logs (v0.4 e v0.11)
 
-O backup (RN-132) é gerado em segundo plano com o `pg_dump`, que vem com o PostgreSQL, e criptografado com AES-GCM antes de ser gravado na pasta configurada. A chave fica só no `.env`, fora do banco e do código. Sem ela, nenhum backup pode ser restaurado, e por isso a autora guarda uma cópia da chave fora da máquina. A restauração usa o `pg_restore`, com a plataforma em manutenção (RN-133).
+O backup (RN-132) é gerado em segundo plano com o `pg_dump`, que vem com o PostgreSQL, e criptografado com AES-GCM antes de ser gravado na pasta configurada. A chave fica só no `.env`, fora do banco e do código. Sem ela, nenhum backup pode ser restaurado, e por isso a autora guarda uma cópia da chave fora da máquina. A restauração usa o `pg_restore`, com a plataforma em manutenção (RN-133). Antes de restaurar, a API guarda à parte os identificadores das contas excluídas depois da data do backup. Ao terminar, ela apaga de novo essas contas, e assim a restauração nunca traz de volta os dados de quem pediu a exclusão (RN-043).
 
 O modo de manutenção (RN-134) é um filtro no `core` que responde `503` a quem não é da moderação ou da administração. O estado dele fica em memória, para não consultar o banco a cada requisição.
 
@@ -657,7 +658,7 @@ A saúde do sistema e as métricas técnicas vêm do Actuator e do Micrometer (R
 |---|---|---|
 | `dev` | Desenvolvimento na máquina. | SQL no log, Swagger liberado e cookies sem `Secure`. |
 | `test` | Testes de integração, na máquina e na integração contínua. | Banco próprio de testes e valores ⚙️ abaixo do intervalo seguro permitidos, como o prazo de autoria (D-017 e D-031). |
-| `prod` | Configuração de produção, pronta mas não publicada (RNF-040). | Cookies com `Secure`, sem SQL no log, Swagger desligado e `X-Forwarded-For` confiável só do proxy configurado. A API não sobe se faltar um segredo, se o segredo do JWT for curto ou se um valor ⚙️ estiver fora do intervalo seguro. |
+| `prod` | Configuração de produção, pronta mas não publicada (RNF-040). | Cookies com `Secure`, sem SQL no log, Swagger desligado, as origens permitidas no CORS e `X-Forwarded-For` confiável só do proxy configurado. A API não sobe se faltar um segredo, se o segredo do JWT for curto ou se um valor ⚙️ estiver fora do intervalo seguro. |
 
 ### 13.3 Execução local
 
