@@ -1,6 +1,6 @@
 # Documento de Arquitetura de Software
 
-**Versão:** 16.0 · **Última modificação:** 14/12/2026
+**Versão:** 16.1 · **Última modificação:** 14/12/2026
 
 ## 1. Introdução
 
@@ -75,7 +75,7 @@ flowchart LR
 | **AWS S3** *(planejado, v0.5)* | Guarda as imagens: fotos de perfil, capas e imagens do corpo dos artigos. |
 | **Anthropic** *(planejado, v0.10)* | Executa as funcionalidades de IA com o Claude Haiku 5.5 (D-021): tradução, correção, sugestões, resumo, descrições e triagem. A recomendação não usa o modelo (D-035). |
 
-A região aproximada de quem acessa vem de uma base de geolocalização instalada junto com a API, por isso não aparece como serviço externo. O IP nunca é enviado a terceiros (seção 12).
+A região aproximada de quem acessa vem de uma base de geolocalização instalada junto com a API, por isso não aparece como serviço externo. O IP nunca é enviado a terceiros (seção 12.3).
 
 ---
 
@@ -231,7 +231,7 @@ As entidades não têm construtor público. O `User`, por exemplo, só é criado
 | Caminho | Conteúdo |
 |---|---|
 | `application.properties` | Configuração comum a todos os ambientes. Valores sensíveis vêm do `.env`. |
-| `application-<perfil>.properties` *(planejado, v0.1)* | Configuração de cada ambiente: `dev`, `test` e `prod` (seção 13). |
+| `application-<perfil>.properties` *(planejado, v0.1)* | Configuração de cada ambiente: `dev`, `test` e `prod` (seção 13.2). |
 | `db/migration/` | Migrations do Flyway (`V1__create_table_users.sql`, …). |
 | `i18n/messages*.properties` | Mensagens: padrão, `pt_BR` e `en`. |
 | `templates/email/` *(planejado, v0.1)* | Modelos dos e-mails, com o texto vindo das mensagens traduzidas. |
@@ -252,13 +252,13 @@ flowchart LR
     SC --> AUTHZ{"Rota pública?"}
     AUTHZ -->|sim| CT[Controller]
     AUTHZ -->|"não e autenticado"| CT
-    AUTHZ -->|"não e anônimo"| X[403]
+    AUTHZ -->|"não e anônimo"| X["403 hoje · 401 na v0.1"]
 ```
 
 - **`SecurityConfig`:**
   - CSRF desativado (API stateless com cookie `SameSite=Strict`);
   - sessão `STATELESS`;
-  - rotas públicas declaradas em `PUBLIC_ROUTES` (`/api/v1/register/**` e `/api/v1/auth/login/**`), todo o resto exige autenticação;
+  - rotas públicas declaradas em `PUBLIC_ROUTES` (`/api/v1/register` e `/api/v1/auth/login`, com as sub-rotas de cada uma), todo o resto exige autenticação;
   - o `SecurityFilter` é registrado antes do filtro padrão de usuário e senha;
   - expõe o `AuthenticationManager` e o `PasswordEncoder` com BCrypt (RNF-001). O BCrypt é lento de propósito e mistura um *salt* aleatório a cada senha, o que encarece ataques de força bruta e faz duas senhas iguais terem hashes diferentes.
 - **`TokenService`:**
@@ -269,6 +269,8 @@ flowchart LR
 - **`CustomUserDetailsService`:** se o login contém `@`, busca por e-mail; senão, por nickname.
 - **`CustomUserDetails`:** expõe ao Spring Security o papel (`ROLE_*`), a senha (hash), o e-mail como nome de usuário e os estados `enabled` e `locked`. Hoje o Spring confere esses estados antes da senha, e isso revela que uma conta inativa existe (D6). Na v0.1, a situação da conta passa a ser conferida só depois de a senha estar certa (RN-012).
 - **`@EnableMethodSecurity`:** está habilitado para usar `@PreAuthorize("hasRole('ADMIN')")` nos casos que exigem papel.
+
+Hoje, um acesso sem login a uma rota protegida recebe `403` com o corpo vazio (seção 16.1). Na v0.1, um `authenticationEntryPoint` passa a responder `401` no formato único, e o `403` fica só para quem está logado e não tem o papel exigido.
 
 As peças de segurança planejadas, como as sessões com token de renovação, os limites de requisições, a verificação em duas etapas, as passkeys e o alerta de dispositivo novo, estão descritas na seção 12.
 
@@ -323,12 +325,14 @@ Os filtros, como o de limite de requisições, rodam antes dos controllers, e o 
 }
 ```
 
+Hoje o `timestamp` sai sem fuso, como nos exemplos. A partir da v0.1, ele passa a sair com o fuso, como `2026-12-14T10:15:30.123Z` (D-042).
+
 ### 7.3 Internacionalização
 - O `I18nConfiguration` define um `AcceptHeaderLocaleResolver`, com `pt-BR` como idioma padrão.
 - As mensagens ficam em `i18n/messages.properties` (padrão), `messages_pt_BR.properties` e `messages_en.properties`.
 - As chaves seguem o padrão `error.<area>.<motivo>`, e as de validação seguem `error.validation.<area>.<campo>.<regra>`.
 - Se uma chave não existir, o handler devolve a própria chave, o que facilita encontrar mensagens faltando.
-- Os idiomas seguem o padrão BCP 47 (`pt-BR`, `en`, `es`), no `Accept-Language`, nas versões de idioma dos artigos (v0.6) e nas traduções automáticas (v0.10).
+- Os idiomas seguem o padrão BCP 47: as mensagens da API existem em `pt-BR` e `en` (RNF-025), e as versões de idioma dos artigos (v0.6) e as traduções automáticas (v0.10) usam o mesmo padrão, como `es`.
 - Quando o cabeçalho não indica um idioma disponível, vale o idioma padrão (RNF-025), que vem da configuração até a v0.11, quando passa a ser definido pelo dono (RF-110).
 
 ---
@@ -396,7 +400,7 @@ sequenceDiagram
     AC-->>C: 200 + Set-Cookie (HttpOnly, SameSite=Strict) + perfil
 ```
 
-Na v0.1, a situação da conta passa a ser conferida só depois da senha (D6, seção 7.1), e o login passa a criar uma sessão, com o token de renovação em um cookie próprio (seção 12).
+Na v0.1, a situação da conta passa a ser conferida só depois da senha (D6, seção 7.1), e o login passa a criar uma sessão, com o token de renovação em um cookie próprio (seção 12.1).
 
 ### 8.3 Cadastro e login com Google
 
@@ -436,7 +440,7 @@ O gateway confere a assinatura do ID Token com as chaves públicas do Google, a 
 2. O `SecurityFilter` valida o token e carrega o usuário.
 3. O Spring Security confere se a rota exige autenticação e, quando houver `@PreAuthorize`, o papel.
 4. O controller recebe a requisição. O usuário autenticado está disponível no `SecurityContext`.
-5. A partir da v0.1, quando o token de acesso expira, o cliente chama a rota de renovação, que emite um novo par de tokens sem pedir o login de novo (seção 12).
+5. A partir da v0.1, quando o token de acesso expira, o cliente chama a rota de renovação, que emite um novo par de tokens sem pedir o login de novo (seção 12.1).
 
 ---
 
@@ -505,7 +509,7 @@ erDiagram
 - **Tabelas** com o prefixo `tb_` e nome no plural, em inglês (`tb_users`).
 - **Chave primária** `id` do tipo **UUID**, gerada pela aplicação. Não expõe a quantidade de registros, como faria um número sequencial.
 - **Auditoria** com `created_at` e `updated_at` em toda tabela, preenchidos pelo Hibernate (`@CreationTimestamp` e `@UpdateTimestamp`).
-- **Booleanos** com o prefixo `is_` (`is_enabled`).
+- **Booleanos** com o prefixo `is_`, como `is_pinned`.
 - **Enums** guardados como texto (`EnumType.STRING`), que é legível e não quebra se a ordem mudar.
 - **Datas** em `TIMESTAMP WITH TIME ZONE`, gravadas em UTC e convertidas para o fuso da plataforma só na exibição (RN-125). A `tb_users` foi criada com `TIMESTAMP WITHOUT TIME ZONE` e é ajustada por uma migration nova na v0.1 (D-042).
 - **Limites das colunas:** o tamanho de cada `VARCHAR` é repetido no `@Size` do DTO, como nas colunas de 150 caracteres do nome e do e-mail, para que um texto longo vire erro 400, e não erro 500 do banco.
@@ -526,14 +530,14 @@ erDiagram
 | **Formato** | JSON, com `Content-Type: application/json`. O envio de imagens (v0.5) usa `multipart/form-data`. |
 | **Idioma** | Cabeçalho `Accept-Language`, no padrão BCP 47 (seção 7.3). |
 | **Datas** | ISO 8601 com o fuso, como `2026-12-14T10:15:30Z` (D-042). |
-| **Autenticação** | Cookie `HttpOnly` com o JWT, definido no login. A partir da v0.1, um segundo cookie leva o token de renovação (seção 12). |
+| **Autenticação** | Cookie `HttpOnly` com o JWT, definido no login. A partir da v0.1, um segundo cookie leva o token de renovação (seção 12.1). |
 | **Entrada e saída** | Sempre DTOs (`record`): `<Ação>RequestDTO` e `<Objeto>ResponseDTO`. Entidades nunca saem pela API (RNF-032). |
 | **Validação** | Bean Validation no DTO, com `@Valid` no controller e mensagens como chaves de i18n. |
 | **Códigos de sucesso** | `200` (consulta ou ação), `201` (criação), `202` (pedido aceito sem revelar o resultado, como o cadastro a partir da v0.1) e `204` (remoção ou ação sem corpo). |
 | **Erros** | Formato único `ErrorResponseDTO` (seção 7.2). |
 | **Paginação** *(planejado, v0.1)* | Parâmetros `page` (a partir de 0) e `size`, com padrão de 20 e máximo de 100 itens (RNF-029). A resposta é um `PageResponseDTO`, em `dtos/shared/`, com `content`, `page`, `size`, `totalElements` e `totalPages`. O `Page` do Spring Data nunca sai direto na resposta. |
 | **Documentação** *(planejado, v0.1)* | Swagger em `/swagger-ui.html` e a especificação OpenAPI em `/v3/api-docs` (RNF-027), liberados sem login no perfil `dev` e desligados no `prod`. |
-| **Tempo real** *(planejado, v0.8)* | `GET /api/v1/notifications/stream`, com `text/event-stream` (Server-Sent Events), autenticado pelo mesmo cookie (seção 12). |
+| **Tempo real** *(planejado, v0.8)* | `GET /api/v1/notifications/stream`, com `text/event-stream` (Server-Sent Events), autenticado pelo mesmo cookie (seção 12.5). |
 
 ### 10.1 Endpoints atuais
 
@@ -625,7 +629,7 @@ O backup (RN-132) é gerado em segundo plano com o `pg_dump`, que vem com o Post
 
 O modo de manutenção (RN-134) é um filtro no `core` que responde `503` a quem não é da moderação ou da administração. O estado dele fica em memória, para não consultar o banco a cada requisição.
 
-A saúde do sistema e as métricas técnicas vêm do Actuator e do Micrometer (RF-120 e RF-125), com os endpoints `/actuator` liberados só para o superadministrador (RNF-041). Desde a v0.4, os logs mascaram e-mails e IPs com um conversor do Logback (RN-043), e são apagados pela política de rotação depois do prazo ⚙️.
+A saúde do sistema e as métricas técnicas vêm do Actuator e do Micrometer (RF-120 e RF-125), com os endpoints `/actuator` liberados só para o superadministrador (RNF-041). Desde a v0.4, os logs mascaram e-mails e IPs com um conversor do Logback (RN-043), e uma tarefa agendada apaga os arquivos mais antigos que o prazo ⚙️.
 
 ---
 
