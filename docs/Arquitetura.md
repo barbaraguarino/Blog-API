@@ -1,6 +1,6 @@
 # Documento de Arquitetura de Software
 
-**Versão:** 11.0 · **Última modificação:** 14/12/2026
+**Versão:** 12.0 · **Última modificação:** 14/12/2026
 
 ## 1. Introdução
 
@@ -571,9 +571,67 @@ Valem para todos os gateways:
 
 ---
 
-## 12. Configuração e ambiente
+## 12. Soluções técnicas planejadas
 
-### 12.1 Configuração
+Esta seção descreve como as funcionalidades planejadas serão feitas, na ordem das versões do [Roadmap](Roadmap.md). As regras que elas cumprem estão nas [Regras de Negócio](Regras_de_Negócio.md). Os valores ⚙️ citados são lidos das regras ajustáveis, nunca fixados no código.
+
+### 12.1 Sessões e token de renovação (v0.1)
+
+O token de acesso continua sendo o JWT da seção 7.1, agora com 15 minutos de validade e com o identificador da sessão (`sid`). O token de renovação é um valor aleatório de 256 bits, gerado com `SecureRandom`, sem significado próprio. Ele vai em um cookie `HttpOnly` e `SameSite=Strict`, com o `path` restrito às rotas de renovação e de logout, para não ser enviado nas outras requisições. A sessão (`tb_sessions`) guarda só o hash SHA-256 dele (RNF-006). Um hash rápido basta aqui, porque o token é longo e aleatório e não pode ser adivinhado como uma senha.
+
+Cada renovação gera um novo par de tokens e guarda o hash anterior como usado (RN-019). Se um token já usado aparecer de novo, todas as sessões do usuário são encerradas (RN-020). O último uso da sessão é atualizado na renovação, e não a cada requisição. Encerrar uma sessão impede a renovação, mas o token de acesso dela continua valendo até expirar, por no máximo 15 minutos: esse é o preço de não consultar o banco a cada requisição (RNF-002).
+
+Os códigos enviados por e-mail (RN-022) também são sorteados com `SecureRandom` e guardados só como hash, com validade e número de tentativas.
+
+### 12.2 Limites de tentativas e de requisições (v0.1)
+
+Um filtro no `core`, antes do `SecurityFilter`, aplica os limites com o Bucket4j: por IP em toda a API (RN-136) e, no login e no envio de códigos, também por identificador, mesmo que ele não exista (RN-014 e RN-023). Os contadores ficam em memória, porque há um único processo, e recomeçam quando a API reinicia. Ao passar do limite, o filtro responde `429` com o cabeçalho `Retry-After`, no formato único de erro (seção 7.2). O IP do cliente só é lido do cabeçalho `X-Forwarded-For` quando a API está atrás de um proxy configurado, para que ninguém escape do limite inventando um IP.
+
+### 12.3 Verificação em duas etapas, dispositivos e local aproximado (v0.2)
+
+A verificação em duas etapas usa TOTP (RFC 6238). O segredo de cada usuário é entregue uma única vez, em um QR Code com o endereço `otpauth://`, e guardado criptografado com AES-GCM, com a chave no `.env`: ele não pode virar hash, porque é preciso lê-lo de volta para calcular os códigos. Os códigos de recuperação ficam só como hash (RNF-006). No login com a verificação ativa, a senha certa gera só um desafio de curta duração, e os tokens só são emitidos depois do código (RN-027).
+
+O dispositivo é reconhecido por um identificador aleatório guardado em um cookie `HttpOnly` de longa duração, junto com o navegador e o sistema lidos do User-Agent. Um dispositivo que ainda não está em `tb_known_devices` dispara o alerta por e-mail (RN-040). O dispositivo confiável (RN-029) usa o mesmo identificador, com a validade ⚙️ guardada no banco.
+
+A região aproximada vem de uma base de geolocalização instalada junto com a API, consultada pelo `GeoLocationGateway`. O IP nunca é enviado a terceiros. O histórico de acessos guarda a cidade ou o país, e não o IP, e é apagado depois de 6 meses (RN-021).
+
+### 12.4 Limpeza do HTML e do CSS e tratamento das imagens (v0.5)
+
+O OWASP Java HTML Sanitizer aplica uma lista do que é permitido, e não do que é proibido (RN-063). Ficam de fora os scripts, os atributos `on…` (como `onclick`), os `iframe`, os formulários e o `url()` no CSS. Os links externos ganham `rel="noopener noreferrer nofollow"`, para não passarem dados ao site de destino. O HTML dentro do Markdown passa pela mesma limpeza. O sanitizador informa cada item que removeu, e essa lista volta na resposta ao autor. Imagens com endereço fora do armazenamento da plataforma barram o salvamento com `422` (RN-064).
+
+As imagens têm o formato conferido pelo conteúdo do arquivo, e não pela extensão, e são regravadas com o `ImageIO` antes de irem para o S3, o que descarta os metadados, como a localização (RNF-010).
+
+### 12.5 Avisos em tempo real (v0.8)
+
+Os avisos usam Server-Sent Events, com o `SseEmitter` do Spring MVC: o cliente abre uma conexão que fica aberta, e a API envia cada aviso por ela (RNF-030). Todo aviso é gravado em `tb_notifications` antes de ser enviado. Ao se reconectar, o cliente informa o último aviso recebido (`Last-Event-ID`) e recebe os pendentes (RN-106). As conexões abertas ficam em memória, e um comentário vazio enviado a cada 30 segundos impede que um proxy as feche por inatividade. Para que cada conexão aberta não prenda uma thread do sistema, a API usa as threads virtuais do Java (`spring.threads.virtual.enabled=true`).
+
+### 12.6 Recomendação (v0.10)
+
+A recomendação é calculada pela própria API, com uma consulta ao banco, sem enviar dados ao modelo de IA (D-035 e RN-090). Os candidatos são os artigos publicados nos últimos 30 dias, menos os do próprio leitor, os de quem ele bloqueou ou o bloqueou e, quando o histórico de interesses está ligado, os que ele já leu. Cada candidato recebe uma pontuação:
+
+- 3 pontos se o leitor segue o autor;
+- 2 pontos por tag em comum com as tags de interesse escolhidas;
+- 1 ponto por tag em comum com o histórico de interesses dos últimos 90 dias, quando ele está ligado (RN-041).
+
+Os artigos saem em ordem de pontuação, com o mais recente primeiro no empate, e a lista é paginada. Os pesos ficam no código e podem ser ajustados depois de observar o uso. Sem nenhum sinal, a lista mostra os artigos mais lidos do período.
+
+### 12.7 Contagem anônima de leituras e visitantes (v0.11 e v0.12)
+
+Cada leitura e cada visita são contadas com um identificador temporário: um hash HMAC-SHA256 do IP e do User-Agent, calculado com um segredo aleatório que é trocado todos os dias e nunca é gravado em disco. Durante o dia, os hashes só servem para contar cada visitante uma vez por artigo (RN-123). Na virada do dia, o segredo e os hashes são apagados, e ficam só os totais por dia, artigo, idioma, região e origem, guardados por 24 meses (RN-138). Como o segredo some, nem a própria API consegue ligar um total a uma pessoa. Nos painéis, um grupo com menos de 5 pessoas aparece como "menos de 5".
+
+### 12.8 Backups, manutenção, métricas e logs (v0.4 e v0.11)
+
+O backup (RN-132) é gerado em segundo plano com o `pg_dump`, que vem com o PostgreSQL, e criptografado com AES-GCM antes de ser gravado na pasta configurada. A chave fica só no `.env`, fora do banco e do código. Sem ela, nenhum backup pode ser restaurado, e por isso a autora guarda uma cópia da chave fora da máquina. A restauração usa o `pg_restore`, com a plataforma em manutenção (RN-133).
+
+O modo de manutenção (RN-134) é um filtro no `core` que responde `503` a quem não é da moderação ou da administração. O estado dele fica em memória, para não consultar o banco a cada requisição.
+
+A saúde do sistema e as métricas técnicas vêm do Actuator e do Micrometer (RF-120 e RF-125), com os endpoints `/actuator` liberados só para o superadministrador (RNF-041). Desde a v0.4, os logs mascaram e-mails e IPs com um conversor do Logback (RN-043), e são apagados pela política de rotação depois do prazo ⚙️.
+
+---
+
+## 13. Configuração e ambiente
+
+### 13.1 Configuração
 - O `application.properties` importa o arquivo `.env` da raiz (`spring.config.import=optional:file:.env[.properties]`). O `.env` fica fora do Git.
 - Propriedades principais:
 
@@ -587,7 +645,7 @@ Valem para todos os gateways:
   | `spring.jpa.hibernate.ddl-auto=validate` | O Hibernate só valida o esquema. |
   | `spring.flyway.enabled=true` | Aplica as migrations ao subir. |
 
-### 12.2 Execução (implantação local)
+### 13.2 Execução (implantação local)
 
 ```mermaid
 flowchart LR
@@ -604,7 +662,7 @@ Ainda não há perfil de produção. Quando houver, ele precisará de `Secure=tr
 
 ---
 
-## 13. Testes na arquitetura
+## 14. Testes na arquitetura
 
 A arquitetura foi pensada para que cada camada seja testada isoladamente:
 
@@ -619,7 +677,7 @@ Os testes ficam no mesmo pacote da classe testada. A estratégia completa está 
 
 ---
 
-## 14. Evolução planejada
+## 15. Evolução planejada
 
 | Versão | Mudança arquitetural |
 |---|---|
@@ -630,7 +688,7 @@ Os testes ficam no mesmo pacote da classe testada. A estratégia completa está 
 
 ---
 
-## 15. Riscos e débitos técnicos
+## 16. Riscos e débitos técnicos
 
 | Item | Descrição | Referência |
 |---|---|---|
