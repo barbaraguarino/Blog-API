@@ -1,6 +1,6 @@
 # Documento de Arquitetura de Software
 
-**Versão:** 1.0 · **Última modificação:** 14/12/2026
+**Versão:** 2.0 · **Última modificação:** 14/12/2026
 
 ## 1. Introdução
 
@@ -21,17 +21,23 @@ Os diagramas usam **Mermaid**, que o GitHub desenha automaticamente. O que ainda
 
 | Atributo | O que significa aqui | Como a arquitetura atende |
 |---|---|---|
-| **Segurança** | Proteger contas, sessões e dados. | Spring Security stateless, JWT em cookie `HttpOnly`, BCrypt, rotas protegidas por padrão, segredos fora do código. |
+| **Segurança** | Proteger contas, sessões e dados. | Spring Security stateless, JWT em cookie `HttpOnly`, BCrypt, rotas protegidas por padrão, limites de requisições e segredos fora do código. |
+| **Privacidade** | Coletar e mostrar só o necessário, como pede a LGPD. | Estatísticas sempre agregadas, contagem de leituras sem guardar a identidade de quem leu, região estimada sem enviar o IP a terceiros e dados pessoais mascarados nos logs. |
+| **Custo** | Ficar dentro do teto de US$ 15 por mês (D-022). | Serviços pagos atrás de gateways e com limites de uso, traduções e resumos gerados uma vez e reaproveitados, e recomendação calculada pela própria API (D-035). |
 | **Manutenibilidade** | Mudar uma parte sem quebrar outras. | Código por funcionalidade, camadas com dependências em um único sentido, casos de uso pequenos. |
-| **Testabilidade** | Testar cada parte isoladamente. | Injeção de dependências por construtor, gateways para serviços externos, DTOs simples, um teste por classe. |
+| **Testabilidade** | Testar cada parte isoladamente. | Injeção de dependências por construtor, gateways para serviços externos, simulados nos testes, DTOs simples e um teste por classe. |
 | **Evolução** | Adicionar módulos sem reescrever a base. | Monólito modular: cada módulo novo replica a mesma estrutura de camadas. |
 | **Padronização** | Respostas previsíveis para os clientes. | DTOs obrigatórios, formato único de erro e mensagens traduzidas. |
 
 ### 2.2 Restrições
-- Java 25, Spring Boot 4, Maven, PostgreSQL e Flyway.
-- Sem Docker: a aplicação e o banco rodam localmente.
-- Só API REST: não há interface própria.
-- Repositório público: nenhum segredo pode estar no código.
+- Java 25, Spring Boot 4, Maven, PostgreSQL e Flyway (RNF-037 e RNF-039).
+- Sem contêineres até a v1.0: a aplicação e o banco rodam diretamente na máquina, e o Docker é a última tarefa do projeto (D-016, RNF-039 e RNF-044).
+- Só API REST: o front-end, inclusive o editor de texto e as telas dos painéis, fica fora do escopo.
+- Um único blog por instalação, com um banco próprio (D-017).
+- Repositório público: nenhum segredo no código, e senhas, chaves e credenciais vêm só do `.env` (RNF-005).
+- Teto de US$ 15 por mês somando todos os serviços pagos (D-022 e RNF-022).
+- Testes que não chamam serviços externos de verdade nem dependem de segredos do repositório, para rodarem também na integração contínua (RNF-035 e D-038).
+- Nenhuma dependência nova sem a aprovação da autora (regra 4 do `CLAUDE.md`).
 
 ---
 
