@@ -1,6 +1,6 @@
 # Documento de Arquitetura de Software
 
-**Versão:** 15.0 · **Última modificação:** 14/12/2026
+**Versão:** 16.0 · **Última modificação:** 14/12/2026
 
 ## 1. Introdução
 
@@ -732,13 +732,33 @@ As tarefas agendadas rodam dentro da própria API, o que funciona porque há um 
 
 ## 16. Riscos e débitos técnicos
 
+### 16.1 Débitos do código atual
+
+Todos são resolvidos na v0.1. As divergências D1 a D7 estão descritas nas [Regras de Negócio](Regras_de_Negócio.md#11-divergências-conhecidas) e viram issues `type:bug`.
+
 | Item | Descrição | Referência |
 |---|---|---|
-| Colisão de nickname | Pode gerar erro 500 no cadastro. | [Regras_de_Negócio.md](Regras_de_Negócio.md#5-divergências-conhecidas) · D1 |
-| Login Google sem checar o estado da conta | Contas bloqueadas conseguiriam entrar pelo Google. | D3 |
-| `email_verified` não conferido | Um e-mail não verificado no Google ocuparia a conta. | D5 |
+| Colisão de nickname | Pode gerar erro 500 no cadastro. | D1 · RN-006 |
+| Ordem das conferências no cadastro com Google | O e-mail é conferido antes do `googleId`, e as mensagens ficam trocadas. | D2 · RN-008 |
+| Login com Google sem conferir a situação da conta | Uma conta suspensa conseguiria entrar pelo Google. | D3 · RN-013 |
 | Cookie com `Secure=false` e validade fixa | Inadequado para produção. | D4 · RNF-004 |
-| CSRF desativado | Mitigado pelo `SameSite=Strict`; reavaliar com o Refresh Token. | RNF-002 |
-| Sem Swagger | A Definição de Pronto exige Swagger. | RNF-027 |
-| Cobertura de testes | 6 de 35 classes têm teste. | RNF-033 |
-| Sem perfil de produção | Configurações de desenvolvimento valem para tudo. | — |
+| `email_verified` não conferido | Um e-mail não verificado no Google ocuparia a conta. | D5 · RN-007 |
+| Situação da conta conferida antes da senha | Revela que uma conta inativa existe. | D6 · RNF-013 |
+| `409` no cadastro | Revela quais e-mails estão cadastrados. Um cadastro simultâneo com o mesmo e-mail ainda gera erro 500. | D7 · RN-002 |
+| Erros fora do formato único | Um acesso sem login a uma rota protegida recebe `403` com o corpo vazio, porque não há `authenticationEntryPoint`. E uma falha no `SecurityFilter`, como o JWT válido de um usuário apagado, escapa do `GlobalExceptionHandler`. | RNF-026 · seção 7.2 |
+| Datas sem fuso | A `tb_users` e o `ErrorResponseDTO` usam datas sem fuso. | D-042 |
+| `baseline-on-migrate=true` | Em um banco que já tem tabelas e não tem o histórico do Flyway, as migrations são marcadas como aplicadas sem rodar. Fica só no perfil `dev`. | RNF-037 |
+| Sem Swagger e sem perfis | A Definição de Pronto exige Swagger, e não há configuração de produção. | RNF-027 · RNF-040 |
+| Cobertura de testes | 6 de 34 classes de produção têm teste, sem testes de integração e sem integração contínua. | RNF-033 · D-038 |
+
+### 16.2 Riscos assumidos pela arquitetura
+
+| Risco | Descrição | Como é tratado |
+|---|---|---|
+| Acesso depois de encerrar uma sessão | O token de acesso de uma sessão encerrada continua valendo por até 15 minutos (seção 12.1). | Aceito, para manter a API stateless (RNF-002). O token é curto, e a renovação já fica bloqueada. |
+| Estado em memória | Os limites de requisições, as conexões de tempo real, a cópia das regras ⚙️ e as tarefas agendadas supõem um único processo. Os limites recomeçam quando a API reinicia. | Aceito enquanto houver uma única instância. Mais de uma exigiria um armazenamento compartilhado e um bloqueio para as tarefas. |
+| Perda das chaves de criptografia | Sem a chave dos backups, nenhum backup é restaurado. Sem a chave do TOTP, a verificação em duas etapas de todos precisa ser refeita. | As chaves ficam só no `.env`, e a autora guarda uma cópia fora da máquina. |
+| CSRF desativado | Mitigado pelo `SameSite=Strict` dos dois cookies e pelo `path` restrito do token de renovação. | Reavaliar se o front-end ficar em outro domínio e exigir `SameSite=None`. |
+| Bibliotecas a escolher | TOTP, passkeys, Apple, leitor de User-Agent e base de geolocalização ainda não foram escolhidos (seção 5.2). | Escolha registrada em [Decisões.md](Decisões.md) e aprovada pela autora antes de a v0.2 começar. |
+| Licença da base de geolocalização | As bases gratuitas costumam exigir cadastro, atribuição e atualização periódica. | Conferir a licença na escolha e prever a atualização da base. |
+| Dependências com vulnerabilidades conhecidas | O Mend aponta alertas em dependências indiretas (jackson-databind, logback, commons-codec e guava). | Tratamento adiado pela autora e acompanhado nos alertas do Mend. |
