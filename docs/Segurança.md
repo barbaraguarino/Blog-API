@@ -2,7 +2,7 @@
 
 Este documento explica como o **repositório** do Blog-API e a **conta GitHub** da autora são protegidos. O repositório é **público**, porque é um portfólio. Qualquer pessoa pode ler o código, abrir issues e propor PRs, e qualquer segredo commitado por engano fica exposto e indexado.
 
-A segurança da **aplicação** (senhas, tokens, sessões, autorização) é descrita no [Arquitetura.md](Arquitetura.md#61-segurança). Aqui o foco é o processo e as ferramentas em volta do código.
+A segurança da **aplicação** (senhas, tokens, sessões, autorização) é descrita no [Arquitetura.md](Arquitetura.md#71-segurança). Aqui o foco é o processo e as ferramentas em volta do código.
 
 **Legenda:** os itens **No repositório** já estão versionados e funcionando; os itens **Manual** dependem da autora nas configurações do GitHub; os itens **Regra** são práticas a seguir sempre. As regras que o Claude segue estão no `CLAUDE.md`.
 

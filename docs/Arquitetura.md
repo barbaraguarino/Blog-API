@@ -1,6 +1,6 @@
 # Documento de Arquitetura de Software
 
-**Versão:** 4.0 · **Última modificação:** 14/12/2026
+**Versão:** 5.0 · **Última modificação:** 14/12/2026
 
 ## 1. Introdução
 
@@ -130,7 +130,45 @@ flowchart TB
 
 ---
 
-## 5. Estrutura de pacotes
+## 5. Tecnologias
+
+As versões exatas das bibliotecas ficam no `pom.xml`. As dependências de cada versão do Roadmap são aprovadas pela autora antes de a versão começar (regra 4 do `CLAUDE.md`), e a escolha de uma biblioteca marcada "a escolher" é registrada em [Decisões.md](Decisões.md).
+
+### 5.1 Em uso
+
+| Tecnologia | Para quê |
+|---|---|
+| Java 25 e Maven (com o Maven Wrapper) | Linguagem e build. |
+| Spring Boot 4 (Web MVC, Data JPA com Hibernate, Validation e Security) | Base da API: controllers REST, persistência, Bean Validation nos DTOs e a cadeia de segurança. |
+| PostgreSQL e Flyway | Banco de dados e versionamento do esquema por migrations (RNF-037). |
+| Lombok | Reduz código repetitivo nas entidades e nos casos de uso (`@Getter`, `@RequiredArgsConstructor`). Só existe na compilação e não vai para o pacote final. |
+| java-jwt (Auth0) | Gera e valida o JWT da API. |
+| google-api-client | Valida o ID Token do Google (`GoogleIdTokenVerifier`). |
+| JUnit 5, Mockito, AssertJ e spring-security-test | Testes unitários, de controllers e de segurança. |
+
+### 5.2 Planejadas
+
+| Tecnologia | Para quê | Versão |
+|---|---|---|
+| springdoc-openapi | Documentação interativa da API com Swagger (RNF-027). | v0.1 |
+| AWS SDK for Java 2 | Envio de e-mails pelo SES (v0.1) e armazenamento de imagens no S3 (v0.5). | v0.1 |
+| Bucket4j | Limites de tentativas e de requisições em toda a API (RNF-007 e RNF-015), guardados em memória, porque há um único processo. | v0.1 |
+| GitHub Actions (`actions/checkout` e `actions/setup-java`) | Integração contínua com os testes em cada PR (D-038). | v0.1 |
+| Biblioteca TOTP, a escolher | Códigos da verificação em duas etapas e QR Code para o aplicativo autenticador. | v0.2 |
+| Suporte a passkeys, a escolher | Cadastro e uso de passkeys (WebAuthn). O Spring Security tem suporte próprio, que depende da biblioteca `webauthn4j`. | v0.2 |
+| Validação do login da Apple, a escolher | Conferir o ID Token da Apple com as chaves públicas dela. O GitHub não precisa de biblioteca: a troca do código pelo token é uma chamada HTTP comum. | v0.2 |
+| Leitor de User-Agent, a escolher | Navegador e sistema do dispositivo, no histórico de acessos e no alerta de dispositivo novo. | v0.2 |
+| Base de geolocalização local, a escolher | Região aproximada a partir do IP, sem enviá-lo a terceiros. | v0.2 |
+| OWASP Java HTML Sanitizer | Limpeza do HTML e do CSS dos artigos (RNF-009). | v0.5 |
+| SDK Java da Anthropic | Chamadas ao Claude Haiku 5.5 (D-021). | v0.10 |
+| Spring Boot Actuator e Micrometer | Saúde do sistema e métricas técnicas (RF-120, RF-125 e RNF-041). | v0.11 |
+| Docker e Docker Compose | Execução da API e do banco em contêineres (D-016 e RNF-044). | v1.0 |
+
+Algumas soluções usam só o que o Java e o Spring já trazem, sem dependência nova: os avisos em tempo real com Server-Sent Events (`SseEmitter`, do Spring MVC), os eventos entre módulos (D-041), a remoção dos metadados das imagens, feita ao regravá-las com o `ImageIO`, a criptografia dos backups com `javax.crypto` (AES-GCM) e as chamadas HTTP aos provedores com o `RestClient`.
+
+---
+
+## 6. Estrutura de pacotes
 
 ```text
 br.com.blog
@@ -186,7 +224,7 @@ br.com.blog
 
 Os módulos futuros (`article`, `social`, `moderation`) seguem exatamente a mesma estrutura.
 
-### 5.1 Recursos (`src/main/resources`)
+### 6.1 Recursos (`src/main/resources`)
 
 | Caminho | Conteúdo |
 |---|---|
@@ -196,9 +234,9 @@ Os módulos futuros (`article`, `social`, `moderation`) seguem exatamente a mesm
 
 ---
 
-## 6. Componentes transversais (`core`)
+## 7. Componentes transversais (`core`)
 
-### 6.1 Segurança
+### 7.1 Segurança
 
 ```mermaid
 flowchart LR
@@ -227,7 +265,7 @@ flowchart LR
 - **`CustomUserDetails`:** expõe ao Spring Security o papel (`ROLE_*`), a senha (hash), o e-mail como nome de usuário e os estados `enabled` e `locked`. O Spring usa esses estados para recusar contas inativas no login local.
 - **`@EnableMethodSecurity`:** está habilitado para usar `@PreAuthorize("hasRole('ADMIN')")` nos casos que exigem papel.
 
-### 6.2 Exceções e respostas de erro
+### 7.2 Exceções e respostas de erro
 
 Toda exceção de negócio ou técnica carrega uma **chave de mensagem** (e argumentos opcionais). O `GlobalExceptionHandler` (`@RestControllerAdvice`) traduz a chave para o idioma da requisição e monta o `ErrorResponseDTO`.
 
@@ -249,7 +287,7 @@ Toda exceção de negócio ou técnica carrega uma **chave de mensagem** (e argu
 
 **Por que duas famílias:** as exceções de **domínio** representam situações previstas pelo negócio, e a mensagem pode ser mostrada ao usuário. As de **infraestrutura** representam falhas técnicas: elas preservam a **causa original** para o log, mas o cliente recebe só uma mensagem genérica.
 
-### 6.3 Internacionalização
+### 7.3 Internacionalização
 - O `I18nConfiguration` define um `AcceptHeaderLocaleResolver`, com `pt-BR` como idioma padrão.
 - As mensagens ficam em `i18n/messages.properties` (padrão), `messages_pt_BR.properties` e `messages_en.properties`.
 - As chaves seguem o padrão `error.<area>.<motivo>`, e as de validação seguem `error.validation.<area>.<campo>.<regra>`.
@@ -257,9 +295,9 @@ Toda exceção de negócio ou técnica carrega uma **chave de mensagem** (e argu
 
 ---
 
-## 7. Fluxos principais
+## 8. Fluxos principais
 
-### 7.1 Cadastro local — `POST /api/v1/register`
+### 8.1 Cadastro local — `POST /api/v1/register`
 
 ```mermaid
 sequenceDiagram
@@ -287,7 +325,7 @@ sequenceDiagram
     RC-->>C: 201 + UserProfileResponseDTO
 ```
 
-### 7.2 Login local — `POST /api/v1/auth/login`
+### 8.2 Login local — `POST /api/v1/auth/login`
 
 ```mermaid
 sequenceDiagram
@@ -314,7 +352,7 @@ sequenceDiagram
     AC-->>C: 200 + Set-Cookie (HttpOnly, SameSite=Strict) + perfil
 ```
 
-### 7.3 Cadastro e login com Google
+### 8.3 Cadastro e login com Google
 
 ```mermaid
 sequenceDiagram
@@ -345,7 +383,7 @@ sequenceDiagram
     end
 ```
 
-### 7.4 Requisição autenticada (qualquer rota protegida)
+### 8.4 Requisição autenticada (qualquer rota protegida)
 1. O cliente envia a requisição com o cookie do JWT. O navegador faz isso sozinho; no Cliente HTTP do IntelliJ, o cookie é reaproveitado entre requisições.
 2. O `SecurityFilter` valida o token e carrega o usuário.
 3. O Spring Security confere se a rota exige autenticação e, quando houver `@PreAuthorize`, o papel.
@@ -353,9 +391,9 @@ sequenceDiagram
 
 ---
 
-## 8. Modelo de dados
+## 9. Modelo de dados
 
-### 8.1 Atual
+### 9.1 Atual
 
 ```mermaid
 erDiagram
@@ -374,7 +412,7 @@ erDiagram
     }
 ```
 
-### 8.2 Planejado
+### 9.2 Planejado
 
 ```mermaid
 erDiagram
@@ -393,7 +431,7 @@ erDiagram
     USERS ||--o{ REPORTS : "denuncia (v0.4)"
 ```
 
-### 8.3 Convenções do banco
+### 9.3 Convenções do banco
 - **Tabelas** com o prefixo `tb_` e nome no plural, em inglês (`tb_users`).
 - **Chave primária** `id` do tipo **UUID**, gerada pela aplicação. Não expõe a quantidade de registros, como faria um número sequencial.
 - **Auditoria** com `created_at` e `updated_at` em toda tabela, preenchidos pelo Hibernate (`@CreationTimestamp` e `@UpdateTimestamp`).
@@ -406,7 +444,7 @@ erDiagram
 
 ---
 
-## 9. Desenho da API
+## 10. Desenho da API
 
 | Aspecto | Convenção |
 |---|---|
@@ -417,10 +455,10 @@ erDiagram
 | **Entrada e saída** | Sempre DTOs (`record`): `<Ação>RequestDTO` e `<Objeto>ResponseDTO`. Entidades nunca saem pela API. |
 | **Validação** | Bean Validation no DTO, com `@Valid` no controller e mensagens como chaves de i18n. |
 | **Códigos de sucesso** | `200` (consulta ou ação), `201` (criação), `204` (remoção ou ação sem corpo). |
-| **Erros** | Formato único `ErrorResponseDTO` (seção 6.2). |
+| **Erros** | Formato único `ErrorResponseDTO` (seção 7.2). |
 | **Paginação** *(planejado)* | Parâmetros `page` e `size`, com tamanho máximo de página. |
 
-### 9.1 Endpoints atuais
+### 10.1 Endpoints atuais
 
 | Método | Rota | Corpo | Sucesso | Erros |
 |---|---|---|---|---|
@@ -431,7 +469,7 @@ erDiagram
 
 ---
 
-## 10. Integrações externas
+## 11. Integrações externas
 
 Todo serviço externo fica **atrás de um gateway** em `infrastructure/providers/<provedor>/`. Os casos de uso dependem só do gateway, que é simulado nos testes. Trocar de provedor (ex. de SMTP para Amazon SES) afeta só o gateway.
 
@@ -443,9 +481,9 @@ Todo serviço externo fica **atrás de um gateway** em `infrastructure/providers
 
 ---
 
-## 11. Configuração e ambiente
+## 12. Configuração e ambiente
 
-### 11.1 Configuração
+### 12.1 Configuração
 - O `application.properties` importa o arquivo `.env` da raiz (`spring.config.import=optional:file:.env[.properties]`). O `.env` fica fora do Git.
 - Propriedades principais:
 
@@ -459,7 +497,7 @@ Todo serviço externo fica **atrás de um gateway** em `infrastructure/providers
   | `spring.jpa.hibernate.ddl-auto=validate` | O Hibernate só valida o esquema. |
   | `spring.flyway.enabled=true` | Aplica as migrations ao subir. |
 
-### 11.2 Execução (implantação local)
+### 12.2 Execução (implantação local)
 
 ```mermaid
 flowchart LR
@@ -476,7 +514,7 @@ Ainda não há perfil de produção. Quando houver, ele precisará de `Secure=tr
 
 ---
 
-## 12. Testes na arquitetura
+## 13. Testes na arquitetura
 
 A arquitetura foi pensada para que cada camada seja testada isoladamente:
 
@@ -491,7 +529,7 @@ Os testes ficam no mesmo pacote da classe testada. A estratégia completa está 
 
 ---
 
-## 13. Evolução planejada
+## 14. Evolução planejada
 
 | Versão | Mudança arquitetural |
 |---|---|
@@ -502,7 +540,7 @@ Os testes ficam no mesmo pacote da classe testada. A estratégia completa está 
 
 ---
 
-## 14. Riscos e débitos técnicos
+## 15. Riscos e débitos técnicos
 
 | Item | Descrição | Referência |
 |---|---|---|
