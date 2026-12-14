@@ -1,6 +1,6 @@
 # Regras de Negócio
 
-**Versão:** 13.4 · **Última modificação:** 27/11/2026
+**Versão:** 14.0 · **Última modificação:** 14/12/2026
 
 Este documento reúne as regras que o sistema obedece: validações, restrições, permissões e comportamentos esperados, incluindo os valores padrão que o dono da plataforma pode ajustar.
 
@@ -618,7 +618,7 @@ Todo comentário novo e todo conteúdo denunciado recebem uma classificação (b
 - **Requisito:** RF-078.
 
 #### RN-090 – Interesses e recomendação ⬜
-Cada leitor escolhe até 20 tags de interesse. A recomendação usa essas tags, os autores seguidos e, quando está ligado, o histórico de interesses (RN-041), e deixa de fora os artigos já lidos, os próprios artigos e os de usuários bloqueados. O cálculo é feito pela própria API, sem enviar dados ao modelo de IA (D-035).
+Cada leitor escolhe até 20 tags de interesse. A recomendação usa essas tags, os autores seguidos e, quando está ligado, o histórico de interesses (RN-041), e deixa de fora os próprios artigos, os de usuários bloqueados e, quando o histórico de interesses está ligado, os artigos já lidos. O cálculo é feito pela própria API, sem enviar dados ao modelo de IA (D-035).
 
 - **Requisitos:** RF-079, RF-080.
 
