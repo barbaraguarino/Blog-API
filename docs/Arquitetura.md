@@ -1,6 +1,6 @@
 # Documento de Arquitetura de Software
 
-**Versão:** 13.0 · **Última modificação:** 14/12/2026
+**Versão:** 14.0 · **Última modificação:** 14/12/2026
 
 ## 1. Introdução
 
@@ -693,10 +693,15 @@ A arquitetura foi pensada para que cada camada seja testada isoladamente:
 |---|---|
 | domain, DTOs, mappers, exceções | Unitário puro. |
 | application (casos de uso) | Unitário com Mockito: repositórios e gateways simulados. |
-| presentation (controllers) | `@WebMvcTest` com `MockMvc` e `SecurityConfig` real. |
-| infrastructure (repositórios, migrations) | Integração com banco de teste *(planejado)*. |
+| presentation (controllers) | `@WebMvcTest` com `MockMvc` e `SecurityConfig` real: sucesso, `400`, cada erro de negócio e acesso sem login. |
+| core (segurança, filtros e handler) | Unitário e fatia web: tradução das chaves e formato único de erro, inclusive nos `401`, `403` e `429` gerados pelos filtros. |
+| gateways | Unitário com o cliente do provedor simulado. Nenhum teste chama o serviço de verdade (RNF-035). |
+| eventos entre módulos (D-041) | O caso de uso testa que publica o evento, e o ouvinte é testado separadamente. |
+| infrastructure (repositórios com consulta própria e migrations) | Integração (`*IT`) com o banco de testes no PostgreSQL local *(planejado, v0.1)*, também na integração contínua (seção 13.4). |
 
-Os testes ficam no mesmo pacote da classe testada. A estratégia completa está no [Plano_de_Testes.md](Testes/Plano_de_Testes.md).
+As classes que dependem da data e da hora recebem um `Clock` injetado, em vez de chamar `LocalDateTime.now()` ou `Instant.now()` diretamente. Assim, os testes de expirações, prazos e da virada do dia controlam o relógio sem precisar esperar.
+
+Os testes ficam no mesmo pacote da classe testada, e as fixtures ficam em `src/test/java/br/com/blog/support/`. A estratégia completa, com a cobertura e os relatórios, está no [Plano_de_Testes.md](Testes/Plano_de_Testes.md).
 
 ---
 
