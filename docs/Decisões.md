@@ -411,3 +411,12 @@ Decisões de arquitetura, tecnologia e processo do Blog-API, no formato de ADR (
 - **Decisão:** a autora aprovou a proposta da revisão da Arquitetura: os módulos publicam eventos do Spring (`ApplicationEventPublisher`), tratados com `@TransactionalEventListener` depois de a transação ser confirmada. As consultas entre módulos continuam sendo feitas pelos casos de uso.
 - **Alternativas consideradas:** chamar os casos de uso de notificação diretamente, o que acopla todos os módulos a ele; usar um serviço de mensageria (como RabbitMQ ou Kafka), que exige outro processo e não cabe em um monólito que roda na máquina.
 - **Consequências:** os eventos são tratados no mesmo processo. Um evento perdido por queda da API não é reenviado, e por isso os e-mails continuam tendo o reenvio próprio (RNF-043). Cada evento tem teste do publicador e do ouvinte.
+
+## D-042: Datas com fuso horário no banco e na API
+
+- **Data:** 2026-12-14
+- **Status:** Aceita
+- **Contexto:** a `tb_users` usa `TIMESTAMP WITHOUT TIME ZONE`, e o formato de erro usa `LocalDateTime`. Nenhum dos dois diz em que fuso a data está, e a plataforma tem um fuso próprio, que o dono escolhe (RN-125).
+- **Decisão:** a autora aprovou a proposta da revisão da Arquitetura: as datas ficam no banco como `TIMESTAMP WITH TIME ZONE`, gravadas em UTC, e saem da API com o fuso (`OffsetDateTime` ou `Instant`). A conversão para o fuso da plataforma só acontece na exibição e na contagem dos limites diários.
+- **Alternativas consideradas:** manter as datas sem fuso, que dependem do fuso da máquina onde a API roda e mudam de sentido se ela mudar.
+- **Consequências:** na v0.1, uma migration nova converte as colunas de data da `tb_users`, e o `ErrorResponseDTO` passa a usar uma data com fuso. A `V1` não é editada.

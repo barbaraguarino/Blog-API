@@ -1,6 +1,6 @@
 # Documento de Arquitetura de Software
 
-**Versão:** 8.0 · **Última modificação:** 14/12/2026
+**Versão:** 9.0 · **Última modificação:** 14/12/2026
 
 ## 1. Introdução
 
@@ -463,21 +463,42 @@ erDiagram
 
 ### 9.2 Planejado
 
+As tabelas planejadas acompanham as versões do [Roadmap](Roadmap.md). Os nomes são provisórios e são definidos de vez na migration de cada uma.
+
+| Versão | Tabelas novas ou alteradas |
+|---|---|
+| v0.1 | `tb_users` ganha a situação da conta (RN-009), no lugar de `is_enabled` e `is_locked`; `tb_sessions`; `tb_verification_codes`. |
+| v0.2 | `tb_user_providers` (contas Google, GitHub e Apple vinculadas, no lugar de `google_id`); `tb_two_factor` e `tb_recovery_codes`; `tb_trusted_devices`; `tb_passkeys`; `tb_known_devices`. |
+| v0.3 | `tb_author_requests` e `tb_promotions`, com as aprovações; `tb_platform_settings` e o histórico das mudanças; `tb_admin_actions`. |
+| v0.4 | `tb_terms_versions` e `tb_terms_acceptances`; `tb_users` ganha a escolha do perfil público, a desativação e a exclusão agendada. |
+| v0.5 | `tb_articles`, `tb_categories`, `tb_tags`, `tb_article_tags` e `tb_images`. |
+| v0.6 | `tb_article_revisions`, `tb_article_versions` (idiomas), `tb_coauthors`, `tb_series`, `tb_preview_links` e `tb_reading_lists`. |
+| v0.7 | `tb_comments`, `tb_reactions`, `tb_follows` e `tb_blocks`. |
+| v0.8 | `tb_notifications`, `tb_notification_preferences`, `tb_announcements` e `tb_email_outbox` (fila e reenvio dos e-mails). |
+| v0.9 | `tb_reports`, `tb_moderation_actions`, `tb_appeals` e `tb_blocked_words`. |
+| v0.10 | `tb_user_interests`, `tb_interest_history`, `tb_ai_usage` e as traduções e os resumos gerados. |
+| v0.11 | `tb_pages`, `tb_invites`, `tb_backups` e as estatísticas agregadas por dia. |
+| v0.12 | Nenhuma: os painéis só consultam as tabelas anteriores. |
+
+A sessão (v0.1) guarda o usuário, o hash do token de renovação, o IP, o User-Agent, a data de criação, o último uso, a expiração e a data de encerramento (RN-018 a RN-021).
+
 ```mermaid
 erDiagram
     USERS ||--o{ SESSIONS : "possui (v0.1)"
     USERS ||--o{ VERIFICATION_CODES : "recebe (v0.1)"
-    USERS ||--o{ AUTHOR_REQUESTS : "solicita (v0.2)"
-    USERS ||--o{ ARTICLES : "escreve (v0.2)"
+    USERS ||--o{ USER_PROVIDERS : "vincula (v0.2)"
+    USERS ||--o{ AUTHOR_REQUESTS : "solicita (v0.3)"
+    USERS ||--o{ ARTICLES : "escreve (v0.5)"
     CATEGORIES ||--o{ CATEGORIES : "é pai de"
     CATEGORIES ||--o{ ARTICLES : "classifica"
     ARTICLES }o--o{ TAGS : "marcado com"
-    ARTICLES ||--o{ COMMENTS : "recebe (v0.3)"
+    ARTICLES ||--o{ ARTICLE_VERSIONS : "tem (v0.6)"
+    ARTICLES ||--o{ COMMENTS : "recebe (v0.7)"
     COMMENTS ||--o{ COMMENTS : "respondido por"
-    USERS ||--o{ REACTIONS : "reage (v0.3)"
-    ARTICLES ||--o{ REACTIONS : "recebe"
-    USERS ||--o{ FOLLOWS : "segue (v0.3)"
-    USERS ||--o{ REPORTS : "denuncia (v0.4)"
+    USERS ||--o{ REACTIONS : "reage (v0.7)"
+    USERS ||--o{ FOLLOWS : "segue (v0.7)"
+    USERS ||--o{ NOTIFICATIONS : "recebe (v0.8)"
+    USERS ||--o{ REPORTS : "denuncia (v0.9)"
 ```
 
 ### 9.3 Convenções do banco
@@ -486,6 +507,10 @@ erDiagram
 - **Auditoria** com `created_at` e `updated_at` em toda tabela, preenchidos pelo Hibernate (`@CreationTimestamp` e `@UpdateTimestamp`).
 - **Booleanos** com o prefixo `is_` (`is_enabled`).
 - **Enums** guardados como texto (`EnumType.STRING`), que é legível e não quebra se a ordem mudar.
+- **Datas** em `TIMESTAMP WITH TIME ZONE`, gravadas em UTC e convertidas para o fuso da plataforma só na exibição (RN-125). A `tb_users` foi criada com `TIMESTAMP WITHOUT TIME ZONE` e é ajustada por uma migration nova na v0.1 (D-042).
+- **Limites das colunas:** o tamanho de cada `VARCHAR` é repetido no `@Size` do DTO, como nas colunas de 150 caracteres do nome e do e-mail, para que um texto longo vire erro 400, e não erro 500 do banco.
+- **Unicidade** garantida por restrições `UNIQUE` no banco, além da conferência no caso de uso, que só serve para dar a mensagem certa.
+- **Segredos guardados:** senhas, tokens de renovação, códigos enviados por e-mail e códigos de recuperação ficam só como hash, nunca como texto (RNF-001 e RNF-006).
 - **Migrations:**
   - só pelo Flyway, nomeadas `V<n>__descricao.sql`;
   - uma migration aplicada nunca é editada;
