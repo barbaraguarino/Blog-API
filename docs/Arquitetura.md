@@ -1,15 +1,17 @@
 # Documento de Arquitetura de Software
 
+**Versão:** 1.0 · **Última modificação:** 14/12/2026
+
 ## 1. Introdução
 
 ### 1.1 Propósito
-Este documento descreve a arquitetura do Blog-API: como o sistema é dividido, como as partes se comunicam, como os dados são organizados, como a segurança e os erros são tratados, e quais princípios guiam a evolução do código. Ele serve para quem precisa entender, manter ou estender o sistema.
+Este documento descreve a arquitetura do Blog-API: como o sistema é dividido, com quais tecnologias é construído, como as partes se comunicam, como os dados são organizados, como a segurança e os erros são tratados e quais princípios guiam a evolução do código. Ele serve para quem precisa entender, manter ou estender o sistema.
 
 ### 1.2 Escopo
-Cobre a API REST como um todo: a estrutura de código, os componentes transversais (segurança, exceções, internacionalização), os fluxos de execução, o modelo de dados, as integrações externas e o ambiente de execução. As justificativas de cada escolha estão no [Decisões.md](Decisões.md), e o que o sistema deve fazer está em [Requisitos.md](Requisitos.md).
+Cobre a API REST como um todo: a estrutura do código, as tecnologias, os componentes transversais (segurança, exceções e internacionalização), os fluxos de execução, o modelo de dados, as integrações externas, as soluções técnicas das funcionalidades planejadas, o ambiente de execução e a integração contínua. É aqui que fica o como fazer, ou seja, os detalhes de implementação que os [Requisitos](Requisitos.md) e as [Regras de Negócio](Regras_de_Negócio.md) deixam de fora, porque dizem só o que o sistema deve fazer e quais regras obedece. A versão em que cada parte planejada é entregue segue o [Roadmap](Roadmap.md), e o motivo de cada escolha está em [Decisões.md](Decisões.md).
 
-### 1.3 Convenções dos diagramas
-Os diagramas usam **Mermaid**, que o GitHub desenha automaticamente. Os itens marcados como *(planejado)* ainda não existem no código.
+### 1.3 Convenções
+Os diagramas usam **Mermaid**, que o GitHub desenha automaticamente. O que ainda não existe no código é marcado como *(planejado)*, com a versão do Roadmap em que entra, como em *(planejado, v0.1)*. Quando uma parte planejada é implementada, a marca sai no mesmo PR. Uma tecnologia planejada só entra no projeto depois de aprovada pela autora, como pede a regra 4 do `CLAUDE.md`.
 
 ---
 

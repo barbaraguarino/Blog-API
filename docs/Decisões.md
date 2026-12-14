@@ -393,3 +393,12 @@ Decisões de arquitetura, tecnologia e processo do Blog-API, no formato de ADR (
 - **Decisão:** a autora pediu: "Coloca versão e data de ultima modificação, igual aos que já escrevemos." O Roadmap passa a ter o cabeçalho, começando na versão 1.0, que corresponde à revisão feita a partir da D-037.
 - **Alternativas consideradas:** continuar versionando o Roadmap só pelo Git.
 - **Consequências:** cada mudança no Roadmap segue a regra de versão da D-032: uma mudança de conteúdo sobe o número da frente, um ajuste de redação sobe o de trás, e a data muda sempre.
+
+## D-040: Versão e data em todos os documentos revisados
+
+- **Data:** 2026-12-14
+- **Status:** Aceita
+- **Contexto:** pela D-032, só a Definição do Projeto e os Requisitos têm a versão e a data abaixo do título, e os outros documentos só ganham esse cabeçalho se a autora pedir. As Regras de Negócio (D-033) e o Roadmap (D-039) ganharam o cabeçalho caso a caso.
+- **Decisão:** ao retomar a revisão, a autora pediu: "Se o documento ainda não tiver esse cabeçalho, coloque-o começando na versão 1.0." Todo documento revisado passa a ter o cabeçalho, começando pela Arquitetura.
+- **Alternativas consideradas:** pedir o cabeçalho documento por documento, como nas D-033 e D-039.
+- **Consequências:** a Arquitetura, o Plano de Testes e o Processo de Desenvolvimento ganham o cabeçalho na revisão de cada um e seguem a regra de versão da D-032.
