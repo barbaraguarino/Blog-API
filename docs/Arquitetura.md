@@ -1,6 +1,6 @@
 # Documento de Arquitetura de Software
 
-**Versão:** 12.0 · **Última modificação:** 14/12/2026
+**Versão:** 13.0 · **Última modificação:** 14/12/2026
 
 ## 1. Introdução
 
@@ -629,36 +629,59 @@ A saúde do sistema e as métricas técnicas vêm do Actuator e do Micrometer (R
 
 ---
 
-## 13. Configuração e ambiente
+## 13. Configuração, ambiente e integração contínua
 
 ### 13.1 Configuração
-- O `application.properties` importa o arquivo `.env` da raiz (`spring.config.import=optional:file:.env[.properties]`). O `.env` fica fora do Git.
-- Propriedades principais:
+- O `application.properties` importa o arquivo `.env` da raiz (`spring.config.import=optional:file:.env[.properties]`). O `.env` fica fora do Git. Na v0.1, um `.env.example`, que o `.gitignore` já libera, passa a listar os nomes das variáveis com valores fictícios.
+- Propriedades atuais:
 
-  | Propriedade | Uso |
-  |---|---|
-  | `spring.datasource.*` | Conexão com o PostgreSQL. |
-  | `api.security.token.secret` | Segredo de assinatura do JWT. |
-  | `api.security.token.expiration` | Validade do JWT, em milissegundos (`JWT_EXPIRATION`). |
-  | `api.security.token.name` | Nome do cookie de autenticação. |
-  | `api.security.google.client-id` | Client-id do OAuth do Google. |
-  | `spring.jpa.hibernate.ddl-auto=validate` | O Hibernate só valida o esquema. |
-  | `spring.flyway.enabled=true` | Aplica as migrations ao subir. |
+  | Propriedade | Variável | Uso |
+  |---|---|---|
+  | `spring.datasource.*` | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Conexão com o PostgreSQL. |
+  | `api.security.token.secret` | `JWT_SECRET` | Segredo de assinatura do JWT. |
+  | `api.security.token.expiration` | `JWT_EXPIRATION` | Validade do JWT, em milissegundos. |
+  | `api.security.token.name` | `TOKEN_NAME` | Nome do cookie de autenticação. |
+  | `api.security.google.client-id` | `GOOGLE_CLIENT_ID` | Client-id do OAuth do Google. |
+  | `spring.jpa.hibernate.ddl-auto=validate` | — | O Hibernate só valida o esquema. |
+  | `spring.flyway.enabled=true` | — | Aplica as migrations ao subir. |
 
-### 13.2 Execução (implantação local)
+- Variáveis planejadas: as credenciais da AWS (v0.1); a chave de criptografia do segredo TOTP e as credenciais do GitHub e da Apple (v0.2); o e-mail e o nome do dono, usados para criá-lo na primeira subida (v0.3, D-017); a chave da API da Anthropic (v0.10); a chave de criptografia dos backups (v0.11).
+
+### 13.2 Perfis (planejado, v0.1)
+
+| Perfil | Uso | Diferenças |
+|---|---|---|
+| `dev` | Desenvolvimento na máquina. | SQL no log, Swagger liberado e cookies sem `Secure`. |
+| `test` | Testes de integração, na máquina e na integração contínua. | Banco próprio de testes e valores ⚙️ abaixo do intervalo seguro permitidos, como o prazo de autoria (D-017 e D-031). |
+| `prod` | Configuração de produção, pronta mas não publicada (RNF-040). | Cookies com `Secure`, sem SQL no log, Swagger desligado e `X-Forwarded-For` confiável só do proxy configurado. A API não sobe se faltar um segredo, se o segredo do JWT for curto ou se um valor ⚙️ estiver fora do intervalo seguro. |
+
+### 13.3 Execução local
 
 ```mermaid
 flowchart LR
     subgraph Máquina local
         IDE["IntelliJ IDEA<br/>(executa e testa)"] --> APP["Blog-API<br/>java -jar / spring-boot:run<br/>porta 8080"]
-        APP --> PG[("PostgreSQL local")]
+        APP --> PG[("PostgreSQL local<br/>banco da API e banco de testes")]
         ENV[".env"] -. "configuração" .-> APP
         HTTP["Cliente HTTP do IntelliJ<br/>(arquivos .http)"] --> APP
     end
-    APP --> GOOGLE["Google (internet)"]
+    APP --> EXT["Serviços externos (internet)<br/>Google e os planejados da seção 3"]
 ```
 
-Ainda não há perfil de produção. Quando houver, ele precisará de `Secure=true` nos cookies, `show-sql=false` e um segredo JWT forte.
+A API e o PostgreSQL rodam diretamente na máquina, sem contêineres (RNF-039). Os testes de integração usam um banco separado no mesmo PostgreSQL, criado só para eles e limpo pelo Flyway a cada execução da suíte.
+
+### 13.4 Integração contínua (planejado, v0.1)
+
+Um workflow do GitHub Actions roda `./mvnw test` em cada PR para a `develop` e para a `main` (D-038):
+
+- roda em um runner `ubuntu-24.04`, com a versão fixada, para não mudar sozinho de sistema;
+- usa só actions oficiais (`actions/checkout` e `actions/setup-java`, com o Java 25), fixadas pelo hash do commit, e tem só a permissão `contents: read`;
+- inicia o PostgreSQL que já vem instalado no runner e cria o banco de testes, sem contêineres, como na máquina da autora;
+- usa só valores fictícios nas variáveis, sem nenhum segredo do repositório, porque os testes nunca chamam serviços externos de verdade (RNF-035).
+
+### 13.5 Docker (planejado, v1.0)
+
+Na última versão (D-016 e RNF-044), um `Dockerfile` em duas etapas compila a API com o Maven e a executa só com o ambiente de execução do Java 25, e um `docker-compose.yml` sobe a API e o PostgreSQL com o mesmo `.env`. A imagem inclui o `pg_dump` e o `pg_restore`, usados nos backups (seção 12.8). A execução direta na máquina continua funcionando (RNF-039).
 
 ---
 
