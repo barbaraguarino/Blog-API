@@ -1,6 +1,6 @@
 # Documento de Arquitetura de Software
 
-**Versão:** 3.0 · **Última modificação:** 14/12/2026
+**Versão:** 4.0 · **Última modificação:** 14/12/2026
 
 ## 1. Introdução
 
@@ -82,7 +82,19 @@ A região aproximada de quem acessa vem de uma base de geolocalização instalad
 ## 4. Estilo arquitetural
 
 ### 4.1 Monólito modular
-O sistema é uma **única aplicação** (um único processo e um único banco), dividida internamente em **módulos de negócio** independentes: `user`, e no futuro `article`, `social` e `moderation`. Essa abordagem tem a simplicidade de um monólito (um deploy, transações locais, sem rede entre módulos) e organiza o código como se fossem serviços separados, o que facilitaria uma eventual divisão no futuro.
+O sistema é uma **única aplicação** (um único processo e um único banco), dividida internamente em **módulos de negócio** independentes. Essa abordagem tem a simplicidade de um monólito (um deploy, transações locais e nenhuma chamada de rede entre módulos) e organiza o código como se fossem serviços separados, o que facilitaria uma eventual divisão no futuro (RNF-031). Os módulos acompanham os temas do [Roadmap](Roadmap.md):
+
+| Módulo | Assunto | Versões |
+|---|---|---|
+| `user` | Contas, login, sessões, verificação em duas etapas, provedores sociais, perfil, papéis e autoria. | v0.0 a v0.3 |
+| `privacy` *(planejado)* | Termos e aceite, consulta, exportação, desativação e exclusão dos dados. | v0.4 |
+| `article` *(planejado)* | Artigos, revisões, versões de idioma, coautoria, séries, tags, categorias, imagens, busca e listas de leitura. | v0.5 e v0.6 |
+| `social` *(planejado)* | Comentários, reações, seguidores, feed e bloqueio. | v0.7 |
+| `notification` *(planejado)* | Avisos, canais, resumo diário e anúncios. | v0.8 |
+| `moderation` *(planejado)* | Denúncias, ações de moderação, suspensão, recursos e palavras bloqueadas. | v0.9 |
+| `ai` *(planejado)* | Funcionalidades de IA, limites de uso, tags e histórico de interesses e recomendação. | v0.10 |
+| `platform` *(planejado)* | Regras ajustáveis, registro das ações administrativas, identidade, páginas, convites, backup, manutenção, estatísticas, métricas e logs. | v0.3 e v0.11 |
+| `dashboard` *(planejado)* | Painéis de cada perfil, montados a partir dos casos de uso dos outros módulos. | v0.12 |
 
 ### 4.2 Pragmatic Clean Architecture
 Dentro de cada módulo, o código segue a **Clean Architecture**: as regras de negócio ficam no centro e não dependem de detalhes técnicos. Ela é aplicada de forma **pragmática**, ou seja, com concessões conscientes para evitar código cerimonial:
@@ -92,7 +104,7 @@ Dentro de cada módulo, o código segue a **Clean Architecture**: as regras de n
 | Entidades de domínio sem anotações de framework. | As entidades de domínio **são** entidades JPA (`@Entity`). | Evita duplicar cada entidade (domínio + persistência) e os mapeamentos entre elas. |
 | Interfaces (portas) para todo repositório. | Os repositórios Spring Data são usados diretamente pelos casos de uso. | O Spring Data já é uma interface; uma camada extra não traria ganho real. |
 | Casos de uso sem framework. | Os casos de uso são `@Service`, com `@Transactional`. | Aproveita a injeção de dependências e o controle de transações do Spring. |
-| Gateways para tudo que é externo. | **Mantido:** serviços externos (Google, e-mail, S3) sempre atrás de um gateway. | São a parte mais instável e mais difícil de testar. |
+| Gateways para tudo que é externo. | **Mantido:** os serviços externos (Google, GitHub, Apple, e-mail, armazenamento de imagens e IA) ficam sempre atrás de um gateway (RNF-036). | São a parte mais instável e mais difícil de testar, e o gateway permite trocar de provedor. |
 
 ### 4.3 Camadas de um módulo
 
@@ -114,7 +126,7 @@ flowchart TB
 | **domain** | Representar o negócio: entidades, estados válidos, fábricas e regras internas da entidade. | — (só JPA e Lombok, pela abordagem pragmática) | Depender de outras camadas. |
 | **infrastructure** | Persistência (Spring Data) do módulo. | domain | Conter regra de negócio. |
 
-**Regra entre módulos:** um módulo não acessa o repositório de outro. Se `article` precisar de um dado de `user`, ele chama um caso de uso de `user`.
+**Regra entre módulos:** um módulo não acessa o repositório de outro. Se `article` precisar de um dado de `user`, ele chama um caso de uso de `user`. Quando um módulo só precisa avisar que algo aconteceu, como um novo comentário que gera um aviso, ele publica um evento do Spring (`ApplicationEventPublisher`), e o módulo interessado o trata com `@TransactionalEventListener`, depois de a transação ser confirmada. Assim, `social` não depende de `notification`, e um aviso nunca é enviado por uma ação que falhou (D-041).
 
 ---
 

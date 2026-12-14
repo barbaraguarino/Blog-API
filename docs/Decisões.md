@@ -402,3 +402,12 @@ Decisões de arquitetura, tecnologia e processo do Blog-API, no formato de ADR (
 - **Decisão:** ao retomar a revisão, a autora pediu: "Se o documento ainda não tiver esse cabeçalho, coloque-o começando na versão 1.0." Todo documento revisado passa a ter o cabeçalho, começando pela Arquitetura.
 - **Alternativas consideradas:** pedir o cabeçalho documento por documento, como nas D-033 e D-039.
 - **Consequências:** a Arquitetura, o Plano de Testes e o Processo de Desenvolvimento ganham o cabeçalho na revisão de cada um e seguem a regra de versão da D-032.
+
+## D-041: Eventos do Spring entre os módulos
+
+- **Data:** 2026-12-14
+- **Status:** Aceita
+- **Contexto:** a partir da v0.8, quase todo módulo gera avisos (comentários, seguidores, denúncias, pedidos de autoria). Se cada caso de uso chamasse o módulo de notificações diretamente, todos os módulos passariam a depender dele.
+- **Decisão:** a autora aprovou a proposta da revisão da Arquitetura: os módulos publicam eventos do Spring (`ApplicationEventPublisher`), tratados com `@TransactionalEventListener` depois de a transação ser confirmada. As consultas entre módulos continuam sendo feitas pelos casos de uso.
+- **Alternativas consideradas:** chamar os casos de uso de notificação diretamente, o que acopla todos os módulos a ele; usar um serviço de mensageria (como RabbitMQ ou Kafka), que exige outro processo e não cabe em um monólito que roda na máquina.
+- **Consequências:** os eventos são tratados no mesmo processo. Um evento perdido por queda da API não é reenviado, e por isso os e-mails continuam tendo o reenvio próprio (RNF-043). Cada evento tem teste do publicador e do ouvinte.
